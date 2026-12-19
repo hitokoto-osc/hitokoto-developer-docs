@@ -54,13 +54,30 @@ async function verifyPage(page, index) {
       $('header nav[aria-label="快捷导航"] a')
         .toArray()
         .map((link) => $(link).attr("href")),
-      [base, base + "sentence/", base + "core/", "https://hitokoto.cn/"],
+      [
+        base,
+        base + "sentence/",
+        base + "core/",
+        "https://hitokoto.cn/",
+        "https://hitokoto.cn/status",
+        "https://hitokoto.cn/about",
+      ],
+    );
+    assert.equal(
+      $('.credits > nav[aria-label="一言相关"]').length,
+      0,
+      "Related links must live in header dropdown, not footer",
     );
   } else {
     const sidebar = $('nav.sidebar a[href^="/"]')
       .toArray()
       .map((el) => $(el).attr("href"));
     assert.deepEqual(sidebar, routes, `Incorrect navigation on ${path}`);
+    assert.equal(
+      $('.credits a[href^="https://hitokoto.cn"]').length,
+      0,
+      "Doc footer credits must not include related links",
+    );
   }
   await checkContent($, page);
   return $;

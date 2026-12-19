@@ -1,0 +1,33 @@
+---
+import DefaultPageFrame from "@astrojs/starlight/components/PageFrame.astro";
+import BackToTop from "./BackToTop.astro";
+import RouteProgress from "./RouteProgress.astro";
+---
+
+<RouteProgress />
+<DefaultPageFrame {...Astro.props}>
+  <slot name="header" slot="header" />
+  {Astro.slots.has("sidebar") && <slot name="sidebar" slot="sidebar" />}
+  <slot />
+</DefaultPageFrame>
+<BackToTop />
+
+<script>
+  declare global {
+    interface Window {
+      hitokotoPageFrameInit?: boolean;
+    }
+  }
+
+  if (!window.hitokotoPageFrameInit) {
+    window.hitokotoPageFrameInit = true;
+    // Clear any stray inert state left by Starlight's mobile sidebar popover on SPA navigation.
+    document.addEventListener("astro:after-swap", () => {
+      document
+        .querySelectorAll<HTMLElement>(".main-frame[inert], .sl-skip-link[inert]")
+        .forEach((el) => {
+          el.removeAttribute("inert");
+        });
+    });
+  }
+</script>
