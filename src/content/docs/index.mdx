@@ -1,17 +1,30 @@
 ---
 title: 一言开发者中心
 description: 用代码表达言语的魅力，用代码书写山河的壮丽。
+template: splash
 head:
   - tag: title
     content: 一言开发者中心 | 用代码表达言语的魅力，用代码书写山河的壮丽。
+hero:
+  title: 一言开发者中心
+  tagline: 用代码表达言语的魅力，用代码书写山河的壮丽。
+  image:
+    file: ../../../docs/public/logo.png
+    alt: 一言
+  actions:
+    - text: 快速上手
+      link: /introduce/
+      icon: right-arrow
+    - text: GitHub
+      link: https://github.com/hitokoto-osc
+      variant: secondary
+      icon: github
 ---
 
-import { LinkCard } from "@astrojs/starlight/components";
+import { Card, CardGrid } from "@astrojs/starlight/components";
 
-通过一言语句接口，你可以为网页获取一句随机的文字。
-
-<LinkCard
-  title="使用示例"
-  description="发送请求，在 JSON 响应中找到一言正文和出处。"
-  href={`${import.meta.env.BASE_URL}sentence/demo/`}
-/>
+<CardGrid>
+  <Card title="📦 开箱即用">接口定义遵循 RESTful 标准，无额外签名限制。</Card>
+  <Card title="🛠️ 便于测试">只需使用 curl，即可测试全部接口。</Card>
+  <Card title="🖖 敏捷开发">项目提供多种语言指导，未来还将提供 SDK。</Card>
+</CardGrid>

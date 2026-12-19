@@ -1,0 +1,21 @@
+@media (min-width: 50rem) {
+  [data-has-hero] .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Interface summaries use note asides, distinct from warnings and errors. */
+.sl-markdown-content .starlight-aside--note {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-text);
+  border-radius: 0.4rem;
+  border-inline-start-color: var(--sl-color-accent);
+}
+
+.sl-markdown-content .starlight-aside--note .starlight-aside__title {
+  color: var(--sl-color-white);
+}
+
+.sl-markdown-content .starlight-aside--note .starlight-aside__icon {
+  display: none;
+}
