@@ -1,0 +1,77 @@
+---
+import Select from "@astrojs/starlight/components/Select.astro";
+---
+
+<div class="theme-picker">
+  <Select
+    label="选择颜色主题"
+    width="6.25em"
+    icon="laptop"
+    options={[
+      { label: "浅色", value: "light", selected: false },
+      { label: "深色", value: "dark", selected: false },
+      { label: "自动", value: "auto", selected: true },
+    ]}
+  />
+</div>
+
+<script>
+  const root = document.documentElement;
+  const selects = document.querySelectorAll<HTMLSelectElement>(".theme-picker select");
+  const systemLight = matchMedia("(prefers-color-scheme: light)");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const key = "starlight-theme";
+  let preference = "auto";
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === "light" || saved === "dark") preference = saved;
+  } catch {
+    // Storage may be unavailable in a restricted browsing context.
+  }
+
+  function applyTheme() {
+    const system = systemLight.matches ? "light" : "dark";
+    root.dataset.theme = preference === "auto" ? system : preference;
+    selects.forEach((select) => {
+      select.value = preference;
+    });
+  }
+
+  applyTheme();
+  systemLight.addEventListener("change", applyTheme);
+  selects.forEach((select) =>
+    select.addEventListener("change", () => {
+      preference = select.value;
+      try {
+        localStorage.setItem(key, preference === "auto" ? "" : preference);
+      } catch {
+        // Keep the selection for this page.
+      }
+      if (!document.startViewTransition || reducedMotion.matches) {
+        applyTheme();
+        return;
+      }
+      const rect = select.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const transition = document.startViewTransition(applyTheme);
+      transition.ready
+        .then(() => {
+          root.animate(
+            { clipPath: [0, radius].map((r) => `circle(${r}px at ${x}px ${y}px)`) },
+            { duration: 350, easing: "ease-out", pseudoElement: "::view-transition-new(root)" },
+          );
+        })
+        .catch(applyTheme);
+    }),
+  );
+</script>
+
+<style is:global>
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+</style>

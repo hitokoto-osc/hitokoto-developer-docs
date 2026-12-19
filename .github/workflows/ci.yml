@@ -44,3 +44,4 @@ jobs:
           VITE_MEILISEARCH_SEARCH_KEY: ci-placeholder
       - run: pnpm build
       - run: pnpm test:preview
+      - run: pnpm test:browser

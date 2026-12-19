@@ -1,0 +1,74 @@
+---
+import Footer from "@astrojs/starlight/components/Footer.astro";
+import MobileMenuFooter from "@astrojs/starlight/components/MobileMenuFooter.astro";
+import { Icon } from "@astrojs/starlight/components";
+import AdSlot from "./AdSlot.astro";
+---
+
+<AdSlot placement="footer" />
+<Footer />
+<div class="credits" data-pagefind-ignore>
+  {Astro.locals.starlightRoute.entry.data.template === "splash" && (
+    <div class="md:sl-hidden">
+      <MobileMenuFooter />
+    </div>
+  )}
+  <nav aria-label="一言相关">
+    <a href="https://hitokoto.cn/">主站</a>
+    <a href="https://hitokoto.cn/status">统计</a>
+    <a href="https://hitokoto.cn/about">关于我们</a>
+  </nav>
+  本文档遵循 MIT 协议 · © {new Date().getFullYear()} MoeTeam All Rights Reserved.
+</div>
+<button id="back-to-top" aria-label="返回顶部" hidden>
+  <Icon name="up-arrow" size="1.25rem" />
+</button>
+
+<script>
+  const button = document.getElementById("back-to-top")!;
+  const update = () => {
+    button.hidden = window.scrollY < 320;
+  };
+  update();
+  window.addEventListener("scroll", update, { passive: true });
+  button.addEventListener("click", () => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });
+    document.getElementById("_top")?.focus({ preventScroll: true });
+  });
+</script>
+
+<style>
+  .credits {
+    margin-top: 3rem;
+    text-align: center;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+  nav {
+    display: flex;
+    justify-content: center;
+    gap: 1.25rem;
+    margin-block-end: 0.75rem;
+  }
+  #back-to-top {
+    position: fixed;
+    inset-inline-end: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 50%;
+    color: var(--sl-color-text-accent);
+    background: var(--sl-color-bg);
+    width: 2.75rem;
+    height: 2.75rem;
+    box-shadow: 0 3px 12px #19074f20;
+    cursor: pointer;
+    z-index: 1;
+  }
+  #back-to-top:hover {
+    background: var(--sl-color-accent-low);
+  }
+  #back-to-top :global(svg) {
+    vertical-align: middle;
+  }
+</style>

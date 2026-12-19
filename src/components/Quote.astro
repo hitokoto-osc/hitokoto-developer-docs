@@ -1,0 +1,27 @@
+<blockquote id="hitokoto" aria-live="polite">
+  用代码表达言语的魅力，用代码书写山河的壮丽。
+</blockquote>
+
+<script>
+  const quote = document.getElementById("hitokoto");
+  async function loadQuote() {
+    try {
+      const response = await fetch("https://v1.hitokoto.cn/", {
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok || !quote) return;
+      const { hitokoto } = await response.json();
+      if (typeof hitokoto === "string" && hitokoto.trim()) quote.textContent = hitokoto;
+    } catch {
+      // Leave the static quote in place on timeout or failure.
+    }
+  }
+  void loadQuote();
+</script>
+
+<style>
+  blockquote {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+</style>

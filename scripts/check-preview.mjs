@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { preview } from "astro";
 import { load } from "cheerio";
 import baseline from "../tests/fixtures/vitepress-pages.json" with { type: "json" };
@@ -32,7 +33,15 @@ async function verifyPage(page, index) {
   assert.equal($("title").text(), page.title, path);
   assert.equal($('link[rel="canonical"]').attr("href"), site + path, path);
   assert.equal($("html").attr("lang"), "zh-CN", path);
-  assert.doesNotMatch(html, /googletagmanager\.com|googlesyndication\.com/);
+  if (target === "main" && process.env.DOCS_RELEASE === "production" && path !== base) {
+    assert.equal($('script[src*="googletagmanager.com"]').length, 1, path);
+    assert.equal($('script[src*="googlesyndication.com"]').length, 1, path);
+    for (const slot of ["1137431788", "7449637304"]) {
+      assert.equal($(`[data-pagefind-ignore] ins[data-ad-slot="${slot}"]`).length, 1, path);
+    }
+  } else {
+    assert.doesNotMatch(html, /googletagmanager\.com|googlesyndication\.com|adsbygoogle/);
+  }
   for (const el of $('[href^="/"], [src^="/"]')) {
     const url = $(el).attr("href") ?? $(el).attr("src");
     assert.ok(url.startsWith(base), `Incorrect base at ${path}: ${url}`);
@@ -41,7 +50,7 @@ async function verifyPage(page, index) {
   if (path === base) {
     assert.equal($(".hero .actions a").first().attr("href"), base + "introduce/");
   } else {
-    const sidebar = $("nav.sidebar a")
+    const sidebar = $('nav.sidebar a[href^="/"]')
       .toArray()
       .map((el) => $(el).attr("href"));
     assert.deepEqual(sidebar, routes, `Incorrect navigation on ${path}`);
@@ -103,6 +112,35 @@ try {
   );
   const missing = await fetch(origin + base + "missing-page/", { redirect: "manual" });
   assert.equal(missing.status, 404, "Unknown routes must not return the home page");
+  const errorPage = await missing.text();
+  assert.doesNotMatch(errorPage, /googletagmanager\.com|googlesyndication\.com|adsbygoogle/);
+  const $error = load(errorPage);
+  assert.ok($error("#hitokoto").text().trim());
+  assert.equal($error(".hero .actions a").attr("href"), base);
+
+  const sitemap = load(await (await get(base + "sitemap-0.xml", /xml/)).text(), { xml: true });
+  assert.deepEqual(
+    sitemap("loc")
+      .toArray()
+      .map((el) => sitemap(el).text())
+      .toSorted(),
+    routes.map((path) => site + path).toSorted(),
+  );
+  const aliases = baseline.pages
+    .map(({ paths }) => paths[0])
+    .filter((path) => path.endsWith(".html"));
+  assert.equal(aliases.length, 4);
+  await Promise.all(
+    aliases.map(async (path) => {
+      assert.equal(existsSync("dist" + path), target === "pages", path);
+      if (target !== "pages") return;
+      const $ = load(await (await get(base + path.slice(1), /html/)).text());
+      const canonical = base + path.slice(1, -5) + "/";
+      assert.equal($('meta[name="robots"]').attr("content"), "noindex");
+      assert.equal($('link[rel="canonical"]').attr("href"), site + canonical);
+      assert.equal($("[data-pagefind-ignore] a").attr("href"), canonical);
+    }),
+  );
   console.log(
     `Verified ${target} (${base}): ${documents.length} pages, content, links, copy payloads, ${assets.size} assets, search index and 404.`,
   );

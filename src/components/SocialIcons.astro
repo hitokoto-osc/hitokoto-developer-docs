@@ -1,0 +1,34 @@
+---
+import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
+import { faQq } from "@fortawesome/free-brands-svg-icons/faQq";
+
+const [width, height, , , path] = faQq.icon;
+---
+
+<a class="sl-flex" href="https://jq.qq.com/?_wv=1027&k=kmRXaFqq" aria-label="一言 QQ 群">
+  <svg
+    viewBox={`0 0 ${width} ${height}`}
+    height="1em"
+    width="1em"
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <desc>
+      QQ by Font Awesome Free · https://fontawesome.com/icons/qq · CC BY 4.0
+      https://creativecommons.org/licenses/by/4.0/
+    </desc>
+    <path d={String(path)} />
+  </svg>
+</a>
+<SocialIcons />
+
+<style>
+  a {
+    color: var(--sl-color-text-accent);
+    padding: 0.5em;
+    margin: -0.5em;
+  }
+  a:hover {
+    color: var(--sl-color-white);
+  }
+</style>

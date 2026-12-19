@@ -1,0 +1,19 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+---
+
+<Search {...Astro.props} />
+
+<script>
+  const dialog = document.querySelector("site-search dialog");
+  dialog?.addEventListener("keydown", (event) => {
+    if (!(event instanceof KeyboardEvent) || event.defaultPrevented || event.isComposing) return;
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const items = [...dialog.querySelectorAll<HTMLElement>(".pagefind-ui__search-input, a[href]")];
+    const index = items.findIndex((item) => item === event.target);
+    if (index < 0 || items.length < 2) return;
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    items[(index + step + items.length) % items.length]?.focus();
+  });
+</script>
