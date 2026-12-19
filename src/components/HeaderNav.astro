@@ -1,0 +1,55 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+
+const base = import.meta.env.BASE_URL;
+const shortcuts = [
+  { label: "首页", href: base },
+  { label: "语句接口", href: base + "sentence/" },
+  { label: "核心接口", href: base + "core/" },
+];
+---
+
+<nav aria-label="快捷导航">
+  {shortcuts.map(({ label, href }) => (
+    <a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>
+      {label}
+    </a>
+  ))}
+  <a href="https://hitokoto.cn/">
+    主站 <Icon name="external" size="0.85em" />
+  </a>
+</nav>
+
+<style>
+  nav {
+    display: none;
+  }
+
+  @media (min-width: 64rem) {
+    nav {
+      display: flex;
+      flex-shrink: 0;
+      margin-inline-start: auto;
+      align-items: center;
+      padding-inline-start: 1.5rem;
+      gap: clamp(1rem, 1.75vw, 2rem);
+      font-size: var(--sl-text-sm);
+      white-space: nowrap;
+    }
+    a {
+      display: flex;
+      gap: 0.25rem;
+      align-items: center;
+      padding-block: 0.5rem;
+      text-decoration: none;
+      color: var(--sl-color-gray-1);
+    }
+    a:hover,
+    a[aria-current] {
+      color: var(--sl-color-text-accent);
+    }
+    a[aria-current] {
+      font-weight: 600;
+    }
+  }
+</style>

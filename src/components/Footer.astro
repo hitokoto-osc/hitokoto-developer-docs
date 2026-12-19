@@ -3,6 +3,8 @@ import Footer from "@astrojs/starlight/components/Footer.astro";
 import MobileMenuFooter from "@astrojs/starlight/components/MobileMenuFooter.astro";
 import { Icon } from "@astrojs/starlight/components";
 import AdSlot from "./AdSlot.astro";
+
+const home = Astro.url.pathname === import.meta.env.BASE_URL;
 ---
 
 <AdSlot placement="footer" />
@@ -13,12 +15,13 @@ import AdSlot from "./AdSlot.astro";
       <MobileMenuFooter />
     </div>
   )}
-  <nav aria-label="一言相关">
+  <nav aria-label="一言相关" class:list={{ "home-links": home }}>
     <a href="https://hitokoto.cn/">主站</a>
     <a href="https://hitokoto.cn/status">统计</a>
     <a href="https://hitokoto.cn/about">关于我们</a>
   </nav>
-  本文档遵循 MIT 协议 · © {new Date().getFullYear()} MoeTeam All Rights Reserved.
+  本文档遵循 MIT 协议{home ? <br /> : " · "}© {new Date().getFullYear()} MoeTeam All Rights
+  Reserved.
 </div>
 <button id="back-to-top" aria-label="返回顶部" hidden>
   <Icon name="up-arrow" size="1.25rem" />
@@ -50,6 +53,11 @@ import AdSlot from "./AdSlot.astro";
     justify-content: center;
     gap: 1.25rem;
     margin-block-end: 0.75rem;
+  }
+  @media (min-width: 64rem) {
+    .home-links {
+      display: none;
+    }
   }
   #back-to-top {
     position: fixed;

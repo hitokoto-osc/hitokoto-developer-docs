@@ -88,6 +88,9 @@ async function checkAlias(path) {
 try {
   const page = await openPage({ colorScheme: "light" });
   await page.goto(base);
+  const shortcuts = page.getByRole("navigation", { name: "快捷导航" });
+  assert.ok(await shortcuts.isVisible());
+  assert.ok(!(await page.getByRole("navigation", { name: "一言相关" }).isVisible()));
   await page.locator("dialog input").waitFor({ state: "attached" });
   await page.keyboard.press("Meta+k");
   await page.locator("dialog input").waitFor();
@@ -102,6 +105,10 @@ try {
   assert.ok(await page.locator("#hitokoto").textContent());
 
   const plain = await openPage({ javaScriptEnabled: false });
+  await plain.setViewportSize({ width: 390, height: 844 });
+  await plain.goto(base);
+  assert.equal(await plain.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.ok(!(await plain.getByRole("navigation", { name: "快捷导航" }).isVisible()));
   await plain.goto(base + "core/interface/");
   assert.ok((await plain.locator("main pre").count()) > 0);
   await plain.goto(base + "missing-page/");

@@ -1,8 +1,11 @@
 ---
 import Search from "@astrojs/starlight/components/Search.astro";
+import HeaderNav from "./HeaderNav.astro";
 ---
 
 <Search {...Astro.props} />
+<!-- Share Starlight's flexible header column so the search field can shrink first. -->
+<HeaderNav />
 
 <script>
   const dialog = document.querySelector("site-search dialog");

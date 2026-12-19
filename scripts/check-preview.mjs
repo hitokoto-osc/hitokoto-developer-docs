@@ -49,6 +49,13 @@ async function verifyPage(page, index) {
   }
   if (path === base) {
     assert.equal($(".hero .actions a").first().attr("href"), base + "introduce/");
+    assert.equal($("footer a, footer time").length, 0, "Home page has document controls");
+    assert.deepEqual(
+      $('header nav[aria-label="快捷导航"] a')
+        .toArray()
+        .map((link) => $(link).attr("href")),
+      [base, base + "sentence/", base + "core/", "https://hitokoto.cn/"],
+    );
   } else {
     const sidebar = $('nav.sidebar a[href^="/"]')
       .toArray()
