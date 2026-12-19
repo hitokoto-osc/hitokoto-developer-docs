@@ -1,6 +1,6 @@
 import { h } from "vue";
 import DefaultTheme from "vitepress/theme";
-import { Theme } from "vitepress";
+import type { Theme } from "vitepress";
 // Google Analytics
 import googleAnalytics from "vitepress-plugin-google-analytics";
 // Nprogress

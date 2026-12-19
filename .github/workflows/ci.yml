@@ -2,50 +2,45 @@ name: Developer Docs
 
 on:
   pull_request:
-    branches: [next]
+    branches: [next, migrate/astro]
+
+permissions:
+  contents: read
+
 jobs:
   ci:
-    name: Build/Test
+    name: Build/Test (${{ matrix.target }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        node-version: [24]
+        target: [main, pages]
+    env:
+      DOCS_TARGET: ${{ matrix.target }}
+      ASTRO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v6
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
         with:
-          node-version: ${{ matrix.node-version }}
-      - uses: pnpm/action-setup@v2
-        name: Install pnpm
-        id: pnpm-install
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
-          version: 10
-          run_install: false
-
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check lint, formatting and types
+        if: matrix.target == 'main'
         run: |
-          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-
-      - uses: actions/cache@v5
-        name: Setup pnpm cache
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-      - name: Install dependencies...
-        run: pnpm install
-      - name: Lint...
-        run: pnpm lint
-      - name: Format check...
-        run: pnpm fmt:check
-      - name: Type check...
-        run: pnpm typecheck
-      - name: Build Docs...
+          pnpm lint
+          pnpm fmt:check
+          pnpm typecheck
+          pnpm typecheck:legacy
+      - name: Check the existing VitePress build
+        if: matrix.target == 'main'
         run: pnpm docs:build
         env:
-          VITE_MEILISEARCH_HOST: ${{ secrets.MEILISEARCH_HOST || 'http://localhost:7700' }}
-          VITE_MEILISEARCH_SEARCH_KEY: ${{ secrets.MEILISEARCH_SEARCH_KEY || 'placeholder' }}
+          VITE_MEILISEARCH_HOST: http://localhost:7700
+          VITE_MEILISEARCH_SEARCH_KEY: ci-placeholder
+      - run: pnpm build
+      - run: pnpm test:preview

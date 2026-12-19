@@ -1,0 +1,91 @@
+{
+  "sourceCommit": "2a437ff6372173cf7fd23ee01939126ba0a072d8",
+  "pagesCommit": "eb16ae3822d75cfbf377f18dc0d327fd86dcbf2d",
+  "pages": [
+    {
+      "source": "docs/index.md",
+      "paths": ["/", "/index.html"],
+      "title": "一言开发者中心 | 用代码表达言语的魅力，用代码书写山河的壮丽。",
+      "anchors": []
+    },
+    {
+      "source": "docs/introduce.md",
+      "paths": ["/introduce.html", "/introduce"],
+      "title": "介绍 | 一言开发者中心",
+      "anchors": ["介绍", "缘由", "关于-开源项目-的声明", "目前提供的服务"]
+    },
+    {
+      "source": "docs/sentence/index.md",
+      "paths": ["/sentence/", "/sentence/index.html"],
+      "title": "语句接口 | 一言开发者中心",
+      "anchors": [
+        "语句接口",
+        "简介",
+        "时间规划",
+        "接口说明",
+        "请求地址",
+        "请求参数",
+        "句子类型-参数",
+        "返回编码-参数",
+        "字符集-参数",
+        "返回信息",
+        "示例",
+        "请求参数如下",
+        "返回值",
+        "一言完整信息链接",
+        "扩展"
+      ]
+    },
+    {
+      "source": "docs/sentence/demo.md",
+      "paths": ["/sentence/demo.html", "/sentence/demo"],
+      "title": "使用示例 | 一言开发者中心",
+      "anchors": [
+        "使用示例",
+        "网页",
+        "演示",
+        "完整示例-以-fetch-api-为例",
+        "插件-网易云的使用",
+        "javascript"
+      ]
+    },
+    {
+      "source": "docs/sentence/deploy.md",
+      "paths": ["/sentence/deploy.html", "/sentence/deploy"],
+      "title": "部署实例 | 一言开发者中心",
+      "anchors": [
+        "部署实例",
+        "传统方式部署",
+        "安装依赖",
+        "克隆项目",
+        "安装包",
+        "启动程序",
+        "持久化进程",
+        "使用-docker-运行",
+        "使用-docker-compose-启动服务",
+        "配置文件"
+      ]
+    },
+    {
+      "source": "docs/core/index.md",
+      "paths": ["/core/", "/core/index.html"],
+      "title": "核心接口 | 一言开发者中心",
+      "anchors": [
+        "核心接口",
+        "简介",
+        "接口地址",
+        "约束",
+        "认证方式",
+        "返回约束",
+        "接口方法",
+        "用户部分"
+      ]
+    },
+    {
+      "source": "docs/core/interface.md",
+      "paths": ["/core/interface.html", "/core/interface"],
+      "title": "接口定义 | 一言开发者中心",
+      "anchors": ["接口定义", "用户部分", "身份认证", "用户信息", "喜爱接口", "句子相关"]
+    }
+  ]
+}

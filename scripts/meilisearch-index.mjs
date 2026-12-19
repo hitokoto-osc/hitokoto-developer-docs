@@ -2,11 +2,9 @@
 import { Meilisearch } from "meilisearch";
 import { readFileSync, readdirSync } from "fs";
 import { join, relative, basename, extname } from "path";
-import { fileURLToPath } from "url";
 import { env } from "./env.mjs";
 
-const __dirname = fileURLToPath(new URL(".", import.meta.url));
-const docsDir = join(__dirname, "..", "docs");
+const docsDir = join(import.meta.dirname, "..", "docs");
 
 const {
   VITE_MEILISEARCH_HOST: host,
