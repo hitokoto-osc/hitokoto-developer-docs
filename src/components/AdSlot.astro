@@ -4,9 +4,10 @@ interface Props {
   placement: "sidebar" | "footer";
 }
 const sidebar = Astro.props.placement === "sidebar";
+const isProdDoc = mainRelease && Astro.locals.starlightRoute.entry.data.template === "doc";
 ---
 
-{mainRelease && Astro.locals.starlightRoute.entry.data.template === "doc" && (
+{isProdDoc && (
   <div class:list={["ad-slot", "print:hidden", { sidebar }]} data-pagefind-ignore>
     <ins
       class="adsbygoogle"
@@ -17,15 +18,37 @@ const sidebar = Astro.props.placement === "sidebar";
       data-full-width-responsive={sidebar ? "false" : "true"}
     ></ins>
     <script is:inline>
-      // The desktop table of contents has no width on mobile.
-      {
-        const slot = document.currentScript.previousElementSibling;
-        const observer = new ResizeObserver(() => {
-          if (!slot.offsetWidth) return;
-          observer.disconnect();
-          (window.adsbygoogle = window.adsbygoogle || []).push({});
-        });
-        observer.observe(slot);
+      // The desktop table of contents has no width on mobile; initialize once per slot and clean up on swap.
+      if (!window.hitokotoAdsInit) {
+        window.hitokotoAdsInit = true;
+        let observers = [];
+        const cleanup = () => {
+          for (const observer of observers) observer.disconnect();
+          observers = [];
+        };
+        const initSlots = () => {
+          cleanup();
+          for (const slot of document.querySelectorAll(".ad-slot ins.adsbygoogle")) {
+            if (slot.dataset.adInit === "1" || slot.dataset.adsbygoogleStatus) continue;
+            const pushSlot = () => {
+              if (slot.dataset.adInit === "1" || !slot.offsetWidth || !slot.isConnected) {
+                return false;
+              }
+              slot.dataset.adInit = "1";
+              (window.adsbygoogle = window.adsbygoogle || []).push({});
+              return true;
+            };
+            if (pushSlot()) continue;
+            const observer = new ResizeObserver(() => {
+              if (pushSlot()) observer.disconnect();
+            });
+            observer.observe(slot);
+            observers.push(observer);
+          }
+        };
+        document.addEventListener("astro:before-swap", cleanup);
+        document.addEventListener("astro:page-load", initSlots);
+        if (document.readyState !== "loading") initSlots();
       }
     </script>
   </div>

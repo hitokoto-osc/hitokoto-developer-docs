@@ -58,11 +58,96 @@ async function checkSearch(page, [term, destination]) {
   console.log(`${term} → ${destination} (#${rank})`);
 }
 
-async function checkTheme(page) {
+async function checkHeaderDropdown(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(base);
+  const trigger = page.locator('header .nav-dropdown__trigger:has-text("一言相关")');
+  await trigger.waitFor({ state: "visible" });
+  await trigger.click();
+  assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+  const menuItems = page.locator('header .nav-dropdown__menu a[role="menuitem"]');
+  await menuItems.first().waitFor({ state: "visible" });
+  assert.deepEqual(await menuItems.evaluateAll((els) => els.map((el) => el.getAttribute("href"))), [
+    "https://hitokoto.cn/",
+    "https://hitokoto.cn/status",
+    "https://hitokoto.cn/about",
+  ]);
+  await page.keyboard.press("Escape");
+  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+}
+
+async function checkBackToTop(page, label) {
+  await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
+  const button = page.getByRole("button", { name: "返回顶部" });
+  await button.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const el = document.getElementById("back-to-top");
+    return el && Number(el.dataset.progress) > 0;
+  });
+  const dashOffsetBefore = await page.evaluate(() => {
+    const ring = document.querySelector("#back-to-top .btt-ring-progress");
+    return Number.parseFloat(ring?.style.strokeDashoffset || "126");
+  });
+  assert.ok(dashOffsetBefore < 125, `${label}: progress ring did not advance`);
+  await button.click();
+  await page.waitForFunction(() => window.scrollY === 0);
+}
+
+async function checkSpaNavigationAndInteractions(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(base);
+  await page.locator("#route-progress").waitFor({ state: "attached" });
+
+  // SPA navigate: Home -> Introduce -> Sentence -> Demo -> Back -> Forward
+  await page.locator('.hero .actions a[href$="introduce/"]').click();
+  await page.waitForURL(base + "introduce/");
+  await page.locator('nav.sidebar a[href$="sentence/"]').click();
+  await page.waitForURL(base + "sentence/");
+
+  // Verify TOC active marker updates on scroll
+  await page.evaluate(() => {
+    document.getElementById("返回信息")?.scrollIntoView({ behavior: "instant" });
+  });
+  await page.waitForFunction(() => {
+    const active = document.querySelector('.hitokoto-toc starlight-toc a[aria-current="true"]');
+    return Boolean(active);
+  });
+
+  // Verify desktop BackToTop click works even with right sidebar visible (regression check)
+  await checkBackToTop(page, "desktop");
+
+  // Navigate to demo page and verify Tabs switching works after ClientRouter swap
+  await page.locator('nav.sidebar a[href$="sentence/demo/"]').click();
+  await page.waitForURL(base + "sentence/demo/");
+  const axiosTab = page.getByRole("tab", { name: "Axios" });
+  await axiosTab.click();
+  assert.equal(await axiosTab.getAttribute("aria-selected"), "true");
+
+  // Verify browser Back / Forward under ClientRouter
+  await page.goBack();
+  await page.waitForURL(base + "sentence/");
+  await page.goForward();
+  await page.waitForURL(base + "sentence/demo/");
+
+  // Verify Ctrl+K search still works cleanly after multiple ClientRouter navigations
+  await page.keyboard.press("Control+k");
+  await page.locator("dialog input").waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await page.locator("dialog").waitFor({ state: "hidden" });
+}
+
+async function checkThemeAndMobile(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(base + "sentence/");
   const picker = page.locator(".theme-picker select:visible");
   await picker.selectOption("dark");
   await page.locator("html[data-theme=dark]").waitFor();
+  // Theme persists across ClientRouter navigation
+  await page.locator('nav.sidebar a[href$="core/"]').click();
+  await page.waitForURL(base + "core/");
+  await page.locator("html[data-theme=dark]").waitFor();
+  assert.equal(await picker.inputValue(), "dark");
+
   await page.reload();
   assert.equal(await picker.inputValue(), "dark");
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
@@ -70,11 +155,12 @@ async function checkTheme(page) {
   assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.locator("html[data-theme=dark]").waitFor();
+
+  // Mobile 390px viewport check + BackToTop
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + "sentence/");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-  await page.evaluate(() => window.scrollTo(0, 800));
-  await page.getByRole("button", { name: "返回顶部" }).click();
-  await page.waitForFunction(() => scrollY === 0);
+  await checkBackToTop(page, "mobile");
 }
 
 async function checkAlias(path) {
@@ -87,10 +173,11 @@ async function checkAlias(path) {
 
 try {
   const page = await openPage({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(base);
   const shortcuts = page.getByRole("navigation", { name: "快捷导航" });
   assert.ok(await shortcuts.isVisible());
-  assert.ok(!(await page.getByRole("navigation", { name: "一言相关" }).isVisible()));
+  await checkHeaderDropdown(page);
   await page.locator("dialog input").waitFor({ state: "attached" });
   await page.keyboard.press("Meta+k");
   await page.locator("dialog input").waitFor();
@@ -100,7 +187,8 @@ try {
     // oxlint-disable-next-line no-await-in-loop
     await checkSearch(page, query);
   }
-  await checkTheme(page);
+  await checkSpaNavigationAndInteractions(page);
+  await checkThemeAndMobile(page);
   await page.goto(base + "missing-page/");
   assert.ok(await page.locator("#hitokoto").textContent());
 
@@ -122,6 +210,7 @@ try {
     );
   }
   assert.deepEqual(errors, []);
+  console.log(`Browser suite passed (${pages ? "pages" : "main"}).`);
 } finally {
   await browser.close();
   await server.stop();

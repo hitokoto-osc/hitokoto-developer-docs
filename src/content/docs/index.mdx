@@ -10,7 +10,7 @@ head:
   - tag: title
     content: 一言开发者中心 | 用代码表达言语的魅力，用代码书写山河的壮丽。
 hero:
-  title: 一言开发者中心
+  title: '<span class="hero-brand">一言</span><span class="hero-sub">开发者中心</span>'
   tagline: 用代码表达言语的魅力，用代码书写山河的壮丽。
   image:
     file: ../../../public/logo.png
@@ -28,7 +28,13 @@ hero:
 import { Card, CardGrid } from "@astrojs/starlight/components";
 
 <CardGrid>
-  <Card title="📦 开箱即用">接口定义遵循 RESTful 标准，无额外签名限制。</Card>
-  <Card title="🛠️ 便于测试">只需使用 curl，即可测试全部接口。</Card>
-  <Card title="🖖 敏捷开发">项目提供多种语言指导，未来还将提供 SDK。</Card>
+  <Card title="📦 开箱即用">
+    遵循标准 RESTful 风格，无需额外签名即可调用语句接口，轻松融入任意站点与客户端。
+  </Card>
+  <Card title="🛠️ 便于调试">
+    支持 JSON、纯文本与 JS 回调等多种返回格式，一条 curl 命令即可验证全部接口。
+  </Card>
+  <Card title="🖖 易于集成">
+    提供 Fetch、Axios、jQuery 等多场景接入示例与自托管部署方案，助力快速上线。
+  </Card>
 </CardGrid>

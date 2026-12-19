@@ -6,7 +6,23 @@
   --sl-color-bg: #15151e;
   --sl-color-bg-nav: #1b1b27;
   --sl-color-bg-sidebar: var(--sl-color-bg);
-  --title-gradient: linear-gradient(112deg, #cb91ff, #969cff 55%, #58d7ff);
+  --hitokoto-nav-bg: color-mix(in srgb, var(--sl-color-bg-nav) 93%, transparent);
+  --title-gradient: linear-gradient(115deg, #cb91ff 0%, #8f96ff 52%, #58d7ff 100%);
+  --sl-font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+
+  /* Tightened VitePress-inspired typography scale */
+  --sl-nav-height: 3.75rem;
+  --sl-text-body: 0.96875rem;
+  --sl-line-height: 1.72;
+  --sl-line-height-headings: 1.32;
+  --sl-text-h1: 1.625rem;
+  --sl-text-h2: 1.3125rem;
+  --sl-text-h3: 1.125rem;
+  --sl-text-h4: 1.03125rem;
+  --sl-text-h5: 0.96875rem;
+  --sl-text-h6: 0.9rem;
 }
 
 :root[data-theme="light"] {
@@ -17,43 +33,540 @@
   --sl-color-bg: #fff;
   --sl-color-bg-nav: #f9f9ff;
   --sl-color-bg-sidebar: var(--sl-color-bg);
-  --title-gradient: linear-gradient(112deg, #8725db, #524ddc 55%, #0878ae);
+  --hitokoto-nav-bg: color-mix(in srgb, var(--sl-color-bg) 94%, transparent);
+  --title-gradient: linear-gradient(115deg, #8725db 0%, #524ddc 52%, #0878ae 100%);
+}
+
+@media (min-width: 50em) {
+  :root {
+    --sl-nav-height: 3.75rem;
+    --sl-text-h1: 1.875rem;
+    --sl-text-h2: 1.4375rem;
+    --sl-text-h3: 1.1875rem;
+    --sl-text-h4: 1.0625rem;
+    --sl-text-h5: 0.96875rem;
+    --sl-text-h6: 0.9rem;
+  }
+}
+
+/* ==========================================================================
+   Header & Site Title (VitePress-proportioned ~16px branding)
+   ========================================================================== */
+
+header.header {
+  background-color: var(--hitokoto-nav-bg);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+}
+
+.site-title {
+  flex-shrink: 0;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--sl-color-white);
+  transition: color 0.2s ease;
+}
+
+.site-title:hover {
+  color: var(--sl-color-text-accent);
+}
+
+.site-title img {
+  height: 1.5rem;
+  width: 1.5rem;
+  flex-shrink: 0;
+  display: block;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.site-title:hover img {
+  transform: scale(1.06);
+}
+
+header .right-group {
+  gap: 0.75rem;
+}
+
+header .social-icons {
+  gap: 0.35rem;
+}
+
+header .social-icons::after {
+  height: 1.35rem;
+  margin-inline-start: 0.35rem;
+}
+
+@media (min-width: 50rem) {
+  header .title-wrapper {
+    overflow: visible;
+    flex-shrink: 0;
+  }
+
+  site-search button[data-open-modal] {
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 50rem) and (max-width: 64rem) {
+  site-search button[data-open-modal] {
+    max-width: 7.5rem;
+    padding-inline: 0.6rem;
+  }
+
+  site-search button[data-open-modal] > kbd {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  site-search button[data-open-modal] {
+    max-width: 15.5rem;
+  }
+}
+
+/* ==========================================================================
+   Document Typography & Markdown Content (Compact & Refined)
+   ========================================================================== */
+
+h1#_top[data-page-title]:not(.hero h1) {
+  font-size: var(--sl-text-h1);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+}
+
+.sl-markdown-content {
+  font-size: var(--sl-text-body);
+  line-height: var(--sl-line-height);
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+  font-weight: 600;
+  line-height: var(--sl-line-height-headings);
+  letter-spacing: -0.012em;
+}
+
+.sl-markdown-content h2:not(:where(.not-content *)) {
+  margin-top: 2.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--sl-color-hairline-light);
+}
+
+.sl-markdown-content > h2:first-child:not(:where(.not-content *)),
+.sl-markdown-content > .sl-heading-wrapper:first-child > h2:not(:where(.not-content *)) {
+  margin-top: 0.25rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: 2.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--sl-color-hairline-light);
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2 > h2 {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sl-markdown-content > .sl-heading-wrapper.level-h2:first-child {
+  margin-top: 0.25rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sl-markdown-content h3:not(:where(.not-content *)),
+.sl-markdown-content .sl-heading-wrapper.level-h3 {
+  margin-top: 1.65rem;
+}
+
+.sl-markdown-content h4:not(:where(.not-content *)),
+.sl-markdown-content .sl-heading-wrapper.level-h4 {
+  margin-top: 1.35rem;
+}
+
+.sl-markdown-content :is(h5, h6):not(:where(.not-content *)) {
+  margin-top: 1.15rem;
+}
+
+.sl-markdown-content h6:not(:where(.not-content *)) {
+  color: var(--sl-color-gray-2);
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+  border-radius: 0.25rem;
+  font-size: 0.84em;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+/* Interface summaries use note asides, distinct from warnings and errors. */
+.sl-markdown-content .starlight-aside--note {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-text);
+  border-radius: 0.45rem;
+  border-inline-start-color: var(--sl-color-accent);
+}
+
+.sl-markdown-content .starlight-aside--note .starlight-aside__title {
+  color: var(--sl-color-white);
+}
+
+.sl-markdown-content .starlight-aside--note .starlight-aside__icon {
+  display: none;
+}
+
+/* ==========================================================================
+   Pagination Cards & Doc Footer Meta (Refined VitePress Pager Scale)
+   ========================================================================== */
+
+footer .meta {
+  margin-top: 2rem;
+  font-size: 0.8125rem;
+}
+
+.pagination-links {
+  gap: 0.875rem;
+}
+
+.pagination-links a {
+  padding: 0.75rem 1rem;
+  border-radius: 0.55rem;
+  border-color: var(--sl-color-hairline-light);
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3);
+  transition:
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+}
+
+.pagination-links a:hover {
+  border-color: var(--sl-color-accent);
+  background: color-mix(in srgb, var(--sl-color-accent) 6%, transparent);
+}
+
+.pagination-links .link-title {
+  display: inline-block;
+  margin-top: 0.15rem;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  color: var(--sl-color-text-accent);
+  line-height: 1.4;
+}
+
+.pagination-links svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--sl-color-gray-3);
+  transition:
+    transform 0.2s ease,
+    color 0.2s ease;
+}
+
+.pagination-links a[rel="prev"]:hover svg {
+  color: var(--sl-color-text-accent);
+  transform: translateX(-2px);
+}
+
+.pagination-links a[rel="next"]:hover svg {
+  color: var(--sl-color-text-accent);
+  transform: translateX(2px);
+}
+
+/* ==========================================================================
+   Right Table of Contents (VitePress Rail + Gliding Active Marker)
+   ========================================================================== */
+
+.right-sidebar-panel {
+  padding: 1.25rem var(--sl-sidebar-pad-x);
+}
+
+.right-sidebar-panel h2#starlight__on-this-page {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--sl-color-white);
+  margin-bottom: 0.625rem;
+}
+
+.hitokoto-toc starlight-toc nav > ul {
+  position: relative;
+  border-inline-start: 1px solid var(--sl-color-hairline-light);
+  padding-block: 0.125rem;
+}
+
+.hitokoto-toc .toc-marker {
+  position: absolute;
+  inset-inline-start: -1px;
+  top: 0;
+  width: 2px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--sl-color-accent);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    top 0.24s cubic-bezier(0, 1, 0.5, 1),
+    height 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.hitokoto-toc starlight-toc a {
+  position: relative;
+  display: block;
+  border-radius: 0;
+  font-size: 0.8125rem;
+  line-height: 1.48;
+  padding-block: 0.26rem;
+  padding-inline-end: 0.5rem;
+  padding-inline-start: calc(0.875rem + var(--depth, 0) * 0.72rem);
+  color: var(--sl-color-gray-3);
+  text-decoration: none;
+  transition:
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.hitokoto-toc starlight-toc a:hover {
+  color: var(--sl-color-white);
+  transform: translateX(2px);
+}
+
+.hitokoto-toc starlight-toc a[aria-current="true"] {
+  color: var(--sl-color-text-accent);
+  font-weight: 550;
+}
+
+/* Fallback left bar when JS marker is not mounted */
+.hitokoto-toc starlight-toc:not([data-marker-ready="true"]) a[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -1px;
+  inset-block: 4px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--sl-color-accent);
+}
+
+/* ==========================================================================
+   Home Page Hero & Feature Cards (Luminous, Restrained, Modern)
+   ========================================================================== */
+
+[data-has-hero] .main-frame {
+  overflow-x: clip;
+}
+
+[data-has-hero] .hero {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-has-hero] .hero::before {
+  content: "";
+  position: absolute;
+  inset-block-start: -3rem;
+  inset-inline-end: -2rem;
+  width: min(32rem, 85vw);
+  height: min(32rem, 85vw);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 42%, rgba(168, 125, 255, 0.22) 0%, transparent 58%),
+    radial-gradient(circle at 68% 60%, rgba(71, 202, 255, 0.18) 0%, transparent 60%);
+  filter: blur(48px);
+  pointer-events: none;
+  z-index: -1;
+}
+
+:root[data-theme="light"] [data-has-hero] .hero::before {
+  background:
+    radial-gradient(circle at 38% 42%, rgba(135, 37, 219, 0.14) 0%, transparent 58%),
+    radial-gradient(circle at 68% 60%, rgba(8, 120, 174, 0.12) 0%, transparent 60%);
 }
 
 .hero h1 {
+  font-size: clamp(2.4rem, 1.3rem + 3.4vw, 3.75rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  width: fit-content;
+}
+
+.hero h1 .hero-brand {
+  display: block;
   width: fit-content;
   background: var(--title-gradient);
   background-clip: text;
+  -webkit-background-clip: text;
   color: transparent;
-  font-weight: 750;
+  font-weight: 800;
+}
+
+.hero h1 .hero-sub {
+  display: block;
+  margin-top: 0.14em;
+  font-size: 0.72em;
+  font-weight: 700;
+  color: var(--sl-color-white);
+}
+
+@media (max-width: 49.99rem) {
+  .hero h1,
+  .hero h1 .hero-brand {
+    margin-inline: auto;
+  }
 }
 
 .hero > img {
-  width: min(46vw, 17rem);
-  filter: drop-shadow(-1.5rem 0 3rem #bd34fe40) drop-shadow(1.5rem 1rem 3rem #41d1ff38);
+  width: min(46vw, 16.5rem);
+  filter: drop-shadow(-1.25rem 0 2.75rem #bd34fe42) drop-shadow(1.25rem 1rem 2.75rem #41d1ff3b);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero > img:hover {
+  transform: translateY(-4px) scale(1.02);
 }
 
 .hero .tagline {
+  font-size: clamp(1rem, 0.88rem + 0.55vw, 1.2rem);
+  line-height: 1.65;
+  color: var(--sl-color-gray-2);
   text-wrap: balance;
 }
 
-[data-has-hero] .card {
-  border-radius: 1rem;
+.hero .actions {
+  gap: 0.875rem;
+}
+
+.hero .sl-link-button {
+  padding: 0.72rem 1.4rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  border-radius: 999px;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+}
+
+.hero .sl-link-button.primary {
+  background: linear-gradient(135deg, #7f6dff 0%, #5a48d6 100%);
+  border-color: color-mix(in srgb, #b7afff 38%, transparent);
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(96, 78, 224, 0.34);
+}
+
+:root[data-theme="light"] .hero .sl-link-button.primary {
+  background: linear-gradient(135deg, #6b56ea 0%, #4d3bc2 100%);
+  box-shadow: 0 8px 20px rgba(87, 69, 202, 0.26);
+}
+
+.hero .sl-link-button.primary:hover {
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(108, 90, 240, 0.42);
+}
+
+.hero .sl-link-button.secondary {
+  background: color-mix(in srgb, var(--sl-color-bg-nav) 85%, transparent);
   border-color: var(--sl-color-hairline-light);
-  background: var(--sl-color-bg-nav);
-  gap: 0.75rem;
-  padding: 1.6rem;
+  color: var(--sl-color-white);
+}
+
+.hero .sl-link-button.secondary:hover {
+  border-color: var(--sl-color-accent);
+  background: color-mix(in srgb, var(--sl-color-accent) 10%, var(--sl-color-bg-nav));
+  transform: translateY(-2px);
+}
+
+[data-has-hero] .card-grid {
+  gap: 1.125rem;
+}
+
+[data-has-hero] .card {
+  position: relative;
+  border-radius: 0.95rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sl-color-bg-nav) 96%, var(--sl-color-accent) 4%) 0%,
+    var(--sl-color-bg-nav) 100%
+  );
+  gap: 0.65rem;
+  padding: 1.5rem;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+[data-has-hero] .card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--sl-color-accent) 45%, var(--sl-color-hairline-light));
+  box-shadow: 0 12px 28px rgba(10, 8, 32, 0.22);
+}
+
+:root[data-theme="light"] [data-has-hero] .card:hover {
+  box-shadow: 0 12px 28px rgba(56, 44, 148, 0.1);
+}
+
+[data-has-hero] .card .title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--sl-color-white);
+  line-height: 1.35;
+}
+
+[data-has-hero] .card .body {
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--sl-color-gray-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-has-hero] .hero .stack {
+    animation: hitokoto-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  [data-has-hero] .hero > img {
+    animation: hitokoto-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+  }
+
+  [data-has-hero] .card-grid {
+    animation: hitokoto-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  }
+}
+
+@keyframes hitokoto-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (forced-colors: active), print {
-  .hero h1 {
+  .hero h1,
+  .hero h1 .hero-brand {
     color: CanvasText;
   }
 }
 
 @media (min-width: 50rem) {
   .hero {
-    padding-block: clamp(2rem, 7vh, 6rem);
+    padding-block: clamp(2.5rem, 6.5vh, 5.25rem);
   }
 
   .hero:not(:has(img)) {
@@ -66,18 +579,25 @@
   }
 }
 
-/* Interface summaries use note asides, distinct from warnings and errors. */
-.sl-markdown-content .starlight-aside--note {
-  background: var(--sl-color-gray-6);
-  color: var(--sl-color-text);
-  border-radius: 0.4rem;
-  border-inline-start-color: var(--sl-color-accent);
-}
+@media (prefers-reduced-motion: reduce) {
+  .site-title,
+  .site-title img,
+  .pagination-links a,
+  .pagination-links svg,
+  .hitokoto-toc .toc-marker,
+  .hitokoto-toc starlight-toc a,
+  .hero > img,
+  .hero .sl-link-button,
+  [data-has-hero] .card {
+    transition: none;
+  }
 
-.sl-markdown-content .starlight-aside--note .starlight-aside__title {
-  color: var(--sl-color-white);
-}
-
-.sl-markdown-content .starlight-aside--note .starlight-aside__icon {
-  display: none;
+  .site-title:hover img,
+  .pagination-links a:hover svg,
+  .hitokoto-toc starlight-toc a:hover,
+  .hero > img:hover,
+  .hero .sl-link-button:hover,
+  [data-has-hero] .card:hover {
+    transform: none;
+  }
 }

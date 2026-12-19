@@ -1,19 +1,47 @@
 ---
 import Head from "@astrojs/starlight/components/Head.astro";
+import { ClientRouter } from "astro:transitions";
 import { mainRelease } from "../release";
+
+const isProdDoc = mainRelease && Astro.locals.starlightRoute.entry.data.template === "doc";
 ---
 
 <Head />
-{mainRelease && Astro.locals.starlightRoute.entry.data.template === "doc" && (
+<ClientRouter />
+{isProdDoc && (
   <>
+    <meta name="hitokoto-analytics" content="doc" />
     <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-QL2J611R9Q"></script>
     <script is:inline>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
+      function hitokotoGtag() {
         window.dataLayer.push(arguments);
       }
-      gtag("js", new Date());
-      gtag("config", "G-QL2J611R9Q");
+      if (!window.hitokotoGtagInit) {
+        window.hitokotoGtagInit = true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = hitokotoGtag;
+        window.gtag("js", new Date());
+        window.gtag("config", "G-QL2J611R9Q", { send_page_view: false });
+
+        let lastTrackedUrl = "";
+        const trackPageView = () => {
+          if (!document.querySelector('meta[name="hitokoto-analytics"]')) {
+            lastTrackedUrl = "";
+            return;
+          }
+          const url = location.href;
+          if (url === lastTrackedUrl) return;
+          lastTrackedUrl = url;
+          window.gtag("event", "page_view", {
+            page_location: url,
+            page_path: location.pathname + location.search,
+            page_title: document.title,
+          });
+        };
+
+        document.addEventListener("astro:page-load", trackPageView);
+        if (document.readyState !== "loading") trackPageView();
+      }
     </script>
     <script
       is:inline

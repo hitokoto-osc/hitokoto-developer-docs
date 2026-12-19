@@ -3,20 +3,34 @@
 </blockquote>
 
 <script>
-  const quote = document.getElementById("hitokoto");
+  declare global {
+    interface Window {
+      hitokotoQuoteInit?: boolean;
+    }
+  }
+
   async function loadQuote() {
+    const quote = document.getElementById("hitokoto");
+    if (!quote) return;
     try {
       const response = await fetch("https://v1.hitokoto.cn/", {
         signal: AbortSignal.timeout(3000),
       });
-      if (!response.ok || !quote) return;
+      if (!response.ok || !quote.isConnected) return;
       const { hitokoto } = await response.json();
       if (typeof hitokoto === "string" && hitokoto.trim()) quote.textContent = hitokoto;
     } catch {
       // Leave the static quote in place on timeout or failure.
     }
   }
-  void loadQuote();
+
+  if (!window.hitokotoQuoteInit) {
+    window.hitokotoQuoteInit = true;
+    document.addEventListener("astro:page-load", () => {
+      void loadQuote();
+    });
+    if (document.readyState !== "loading") void loadQuote();
+  }
 </script>
 
 <style>

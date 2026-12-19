@@ -1,0 +1,95 @@
+---
+import DefaultMobileMenuFooter from "@astrojs/starlight/components/MobileMenuFooter.astro";
+import { Icon } from "@astrojs/starlight/components";
+
+const relatedLinks = [
+  { label: "主站", href: "https://hitokoto.cn/" },
+  { label: "统计", href: "https://hitokoto.cn/status" },
+  { label: "关于我们", href: "https://hitokoto.cn/about" },
+];
+---
+
+<div class="mobile-related-wrapper">
+  <details class="mobile-related">
+    <summary class="mobile-related__summary">
+      <span>一言相关</span>
+      <Icon name="down-caret" size="1rem" class="mobile-related__caret" />
+    </summary>
+    <nav class="mobile-related__list" aria-label="一言相关">
+      {relatedLinks.map(({ label, href }) => (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          <span>{label}</span>
+          <Icon name="external" size="0.875em" />
+        </a>
+      ))}
+    </nav>
+  </details>
+</div>
+<DefaultMobileMenuFooter {...Astro.props} />
+
+<style>
+  .mobile-related-wrapper {
+    border-top: 1px solid var(--sl-color-gray-6);
+    padding-block: 0.375rem;
+  }
+
+  .mobile-related__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.25rem;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+
+  .mobile-related__summary::marker,
+  .mobile-related__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobile-related__caret {
+    color: var(--sl-color-gray-3);
+    transition: transform 0.2s ease;
+  }
+
+  .mobile-related[open] .mobile-related__caret {
+    transform: rotate(180deg);
+  }
+
+  .mobile-related__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.125rem 0 0.375rem 0.5rem;
+  }
+
+  .mobile-related__list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.4rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+  }
+
+  .mobile-related__list a:hover {
+    color: var(--sl-color-text-accent);
+    background-color: color-mix(in srgb, var(--sl-color-accent) 10%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-related__caret,
+    .mobile-related__list a {
+      transition: none;
+    }
+  }
+</style>
