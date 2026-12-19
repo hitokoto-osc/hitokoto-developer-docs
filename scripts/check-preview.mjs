@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { preview } from "astro";
+import { load } from "cheerio";
 import baseline from "../tests/fixtures/vitepress-pages.json" with { type: "json" };
+import { checkContent, checkInventory } from "./check-content.mjs";
 
 const target = process.env.DOCS_TARGET ?? "main";
 assert.ok(["main", "pages"].includes(target), `Unknown DOCS_TARGET: ${target}`);
@@ -21,38 +23,66 @@ async function get(path, type) {
   return response;
 }
 
-try {
-  const assets = new Set();
-  await Promise.all(
-    ["", "sentence/demo/"].map(async (route) => {
-      const path = base + route;
-      const html = await (await get(path, /text\/html/)).text();
-      const oldPath = route ? "/" + route.slice(0, -1) : "/";
-      const page = baseline.pages.find((entry) => entry.paths.includes(oldPath));
-      assert.ok(page, `Missing baseline for ${path}`);
-      assert.ok(html.includes(`<title>${page.title}</title>`), `Unexpected title at ${path}`);
-      assert.ok(
-        html.includes(`rel="canonical" href="${site}${path}"`),
-        `Wrong canonical at ${path}`,
-      );
-      assert.match(html, /<html [^>]*lang="zh-CN"/);
-      assert.doesNotMatch(html, /googletagmanager\.com|googlesyndication\.com/);
-      for (const [, url] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
-        assert.ok(url.startsWith(base), `Incorrect base at ${path}: ${url}`);
-        if (/\.(css|js|ico)$/.test(url)) assets.add(url);
-      }
-      if (route === "") {
-        assert.ok(html.includes(`href="${base}sentence/demo/"`), "Missing sample link");
-      } else {
-        assert.match(html, /data-language="json"/);
-        assert.match(html, /class="ln"/);
-        assert.match(html, /<details class="ec-section/);
-        assert.match(html, /class="frame is-terminal/);
-      }
-    }),
-  );
+const routes = baseline.pages.map(({ paths }) => base + paths[0].slice(1).replace(/\.html$/, "/"));
+const assets = new Set();
+async function verifyPage(page, index) {
+  const path = routes[index];
+  const html = await (await get(path, /text\/html/)).text();
+  const $ = load(html);
+  assert.equal($("title").text(), page.title, path);
+  assert.equal($('link[rel="canonical"]').attr("href"), site + path, path);
+  assert.equal($("html").attr("lang"), "zh-CN", path);
+  assert.doesNotMatch(html, /googletagmanager\.com|googlesyndication\.com/);
+  for (const el of $('[href^="/"], [src^="/"]')) {
+    const url = $(el).attr("href") ?? $(el).attr("src");
+    assert.ok(url.startsWith(base), `Incorrect base at ${path}: ${url}`);
+    if (/\.(css|js|ico|png|webp)$/.test(url)) assets.add(url);
+  }
+  if (path === base) {
+    assert.equal($(".hero .actions a").first().attr("href"), base + "introduce/");
+  } else {
+    const sidebar = $("nav.sidebar a")
+      .toArray()
+      .map((el) => $(el).attr("href"));
+    assert.deepEqual(sidebar, routes, `Incorrect navigation on ${path}`);
+  }
+  await checkContent($, page);
+  return $;
+}
 
-  const types = { css: /text\/css/, js: /javascript/, ico: /image\// };
+try {
+  const documents = await Promise.all(baseline.pages.map(verifyPage));
+  checkInventory(documents);
+  const idsByPath = new Map(
+    documents.map(($, i) => [
+      routes[i],
+      new Set(
+        $("[id]")
+          .toArray()
+          .map((node) => node.attribs.id),
+      ),
+    ]),
+  );
+  for (const [i, $] of documents.entries()) {
+    for (const el of $("a[href]")) {
+      const url = new URL($(el).attr("href"), origin + routes[i]);
+      if (url.origin !== origin) continue;
+      const dest = idsByPath.get(url.pathname);
+      assert.ok(dest, `Broken link on ${routes[i]}: ${url.pathname}`);
+      if (url.hash) {
+        const id = decodeURIComponent(url.hash.slice(1));
+        assert.ok(dest.has(id), `Broken fragment: ${url}`);
+      }
+    }
+  }
+
+  const types = {
+    css: /text\/css/,
+    js: /javascript/,
+    ico: /image\//,
+    png: /image\/png/,
+    webp: /image\/webp/,
+  };
   for (const ext of Object.keys(types)) {
     assert.ok(
       [...assets].some((url) => url.endsWith("." + ext)),
@@ -66,11 +96,15 @@ try {
     }),
   );
   const index = await (await get(base + "pagefind/pagefind-entry.json", /json/)).json();
-  assert.ok(index.languages["zh-cn"]?.page_count >= 2, "Missing Chinese search index");
+  assert.equal(
+    index.languages["zh-cn"]?.page_count,
+    documents.length,
+    "Incomplete Chinese search index",
+  );
   const missing = await fetch(origin + base + "missing-page/", { redirect: "manual" });
   assert.equal(missing.status, 404, "Unknown routes must not return the home page");
   console.log(
-    `Verified ${target} (${base}): home, demo, ${assets.size} assets, search index and 404.`,
+    `Verified ${target} (${base}): ${documents.length} pages, content, links, copy payloads, ${assets.size} assets, search index and 404.`,
   );
 } finally {
   await server.stop();
