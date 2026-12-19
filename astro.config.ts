@@ -18,7 +18,6 @@ pluginCollapsibleSectionsTexts.overrideTexts("zh-CN", {
 export default defineConfig({
   site: pages ? "https://hitokoto-osc.github.io" : "https://developer.hitokoto.cn",
   base,
-  publicDir: "./docs/public",
   markdown: {
     processor: satteri({
       mdastPlugins: [
@@ -37,7 +36,7 @@ export default defineConfig({
     starlight({
       title: "一言开发者中心",
       favicon: "/favicon.ico",
-      logo: { src: "./docs/public/logo.png" },
+      logo: { src: "./public/logo.png" },
       lastUpdated: true,
       routeMiddleware: "./src/route-middleware.ts",
       editLink: { baseUrl: "https://github.com/hitokoto-osc/hitokoto-developer-docs/edit/next/" },

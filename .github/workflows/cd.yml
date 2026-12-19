@@ -1,137 +1,72 @@
-# This workflow will do a clean install of node dependencies, build the source code and run tests across different versions of node
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs-with-github-actions
-
-name: Developer Docs
+name: Publish Developer Docs
 
 on:
   push:
     branches: [next]
+
+concurrency:
+  group: developer-docs-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
-  ci:
-    name: Build & Test
+  build:
+    uses: ./.github/workflows/ci.yml
+
+  main:
+    name: Publish to Hitokoto-2
+    needs: build
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [24]
     steps:
-      - uses: actions/checkout@v6
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: ${{ matrix.node-version }}
-      - uses: pnpm/action-setup@v2
-        name: Install pnpm
-        id: pnpm-install
+          persist-credentials: false
+          sparse-checkout: scripts/deploy-main.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          version: 10
-          run_install: false
-
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-
-      - uses: actions/cache@v5
-        name: Setup pnpm cache
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install
-      - name: Lint...
-        run: pnpm lint
-      - name: Format check...
-        run: pnpm fmt:check
-      - name: Type check...
-        run: pnpm typecheck
-      - name: Build Docs...
-        run: pnpm docs:build
+          name: docs-main-${{ github.sha }}
+          path: main/
+      - name: Verify and activate the main release over SSH
+        run: bash scripts/deploy-main.sh
         env:
-          VITE_MEILISEARCH_HOST: ${{ secrets.MEILISEARCH_HOST || 'http://localhost:7700' }}
-          VITE_MEILISEARCH_SEARCH_KEY: ${{ secrets.MEILISEARCH_SEARCH_KEY || 'placeholder' }}
-  cd:
-    name: Deploy
-    needs: ci
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [24]
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ matrix.node-version }}
-      - uses: pnpm/action-setup@v2
-        name: Install pnpm
-        id: pnpm-install
-        with:
-          version: 10
-          run_install: false
-
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-
-      - uses: actions/cache@v5
-        name: Setup pnpm cache
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install
-      - name: Build Docs...
-        run: pnpm docs:build
-        env:
-          VITE_MEILISEARCH_HOST: ${{ secrets.MEILISEARCH_HOST }}
-          VITE_MEILISEARCH_SEARCH_KEY: ${{ secrets.MEILISEARCH_SEARCH_KEY }}
-          VITE_MEILISEARCH_INDEX_NAME: ${{ secrets.MEILISEARCH_INDEX_NAME || 'docs' }}
-      - name: Index to Meilisearch
-        run: node scripts/meilisearch-index.mjs
-        env:
-          VITE_MEILISEARCH_HOST: ${{ secrets.MEILISEARCH_HOST }}
-          MEILISEARCH_ADMIN_KEY: ${{ secrets.MEILISEARCH_ADMIN_KEY }}
-          VITE_MEILISEARCH_INDEX_NAME: ${{ secrets.MEILISEARCH_INDEX_NAME || 'docs' }}
-      #- name: Deploy docs to COS
-      #  uses: TencentCloud/cos-action@v1
-      #  with:
-      #    secret_id: ${{ secrets.SECRET_ID }}
-      #    secret_key: ${{ secrets.SECRET_KEY }}
-      #    cos_bucket: ${{ secrets.BUCKET }}
-      #    cos_region: ap-chengdu
-      #    local_path: docs/.vitepress/dist
-      #    remote_path: /
-      #    clean: true
-      - name: Deploy docs to Github pages...
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./docs/.vitepress/dist
-      - name: Deploy docs to Hitokoto-2 with SSH
-        uses: easingthemes/ssh-deploy@v4
-        with:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          REMOTE_HOST: ${{ secrets.SSH_REMOTE_HOST }}
-          REMOTE_USER: ${{ secrets.SSH_REMOTE_USER }}
-          REMOTE_PORT: ${{ secrets.SSH_REMOTE_PORT }}
-          SOURCE: docs/.vitepress/dist/
-          TARGET: ${{ secrets.SSH_TARGET }}
-      - name: "刷新多吉云 CDN 缓存"
-        uses: seatonjiang/dogecloud-cdn-action@main
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_REMOTE_HOST: ${{ secrets.SSH_REMOTE_HOST }}
+          SSH_REMOTE_USER: ${{ secrets.SSH_REMOTE_USER }}
+          SSH_REMOTE_PORT: ${{ secrets.SSH_REMOTE_PORT || '22' }}
+          SSH_TARGET: ${{ secrets.SSH_TARGET }}
+      - name: Refresh the developer.hitokoto.cn directory
+        uses: seatonjiang/dogecloud-cdn-action@1663c73df07915283caa80843f3409189aef7c32 # v1.0.0
         with:
           access_key: ${{ secrets.DOGECLOUD_ACCESS_KEY }}
           secret_key: ${{ secrets.DOGECLOUD_SECRET_KEY }}
-          type: "path"
+          type: path
           urls: |
             https://developer.hitokoto.cn/
+
+  pages:
+    name: Publish the Pages mirror
+    needs: main
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-pages-${{ github.sha }}
+          path: pages/
+      - name: Verify the mirror artifact
+        run: |
+          test -s pages/introduce.html
+          test -s pages/pagefind/pagefind-entry.json
+          test -d pages/_astro
+          grep -Fq 'https://hitokoto-osc.github.io/hitokoto-developer-docs/' pages/index.html
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./pages
+          full_commit_message: "docs(pages): publish ${{ github.sha }}"

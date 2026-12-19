@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicolo-ribaudo/oxc/json-schemas/main/oxlintrc.json",
-  "plugins": ["typescript", "unicorn", "oxc", "vue", "import"],
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",
@@ -11,5 +11,5 @@
     "no-debugger": "error",
     "import/no-unassigned-import": "off"
   },
-  "ignorePatterns": [".astro", "dist", "node_modules", "docs/.vitepress/cache"]
+  "ignorePatterns": [".astro", "dist", "node_modules"]
 }

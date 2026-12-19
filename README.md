@@ -1,22 +1,24 @@
 # 一言开发者中心
 
-[一言开发者中心](https://developer.hitokoto.cn/) 正在从 VitePress 迁移到 Astro 和 Starlight。
-`migrate/astro` 是集成分支。7 篇文档已迁入 `src/content/docs/`，旧站源码暂时保留在 `docs/`，两个站点共用 `docs/public/` 的静态资源。
+[开发者中心](https://developer.hitokoto.cn/) 使用 Astro、Starlight、Expressive Code 和 Pagefind 构建静态文档。[GitHub Pages 镜像](https://hitokoto-osc.github.io/hitokoto-developer-docs/) 使用同一份源码和独立的路径前缀。
 
 ## 本地开发
 
-使用 Node.js 24 和 `package.json` 中指定的 pnpm 10。首次安装后运行开发服务器。
+使用 Node.js 24 和 `package.json` 指定的 pnpm 10。搜索索引在构建时生成，开发和构建均无需 Meilisearch 配置。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-在 `src/content/docs/` 中编辑 Markdown 或 MDX。每页都需要在 frontmatter 中设置 `title`。
-导航和 Expressive Code 的双主题、行号及折叠设置位于 `astro.config.ts`。
-开发服务器不生成 Pagefind 索引，测试搜索请先构建再预览。
+- 在 `src/content/docs/` 编辑 Markdown 或 MDX。每页都要在 frontmatter 中设置 `title`。
+- 在 `astro.config.ts` 配置侧栏、主题和代码高亮。在 `src/components/` 维护桌面导航、主题切换、搜索等组件。Pagefind 中文提示位于 `src/content/i18n/zh-CN.json`。
+- 静态资源放在 `public/`。Markdown 站内链接与首页按钮以 `/` 开头并保留目录尾斜杠，构建时自动添加镜像前缀。组件中的站内路径使用 `import.meta.env.BASE_URL`。
+- `pnpm docs:dev`、`pnpm docs:build` 和 `pnpm docs:serve` 分别对应 `pnpm dev`、`pnpm build` 和 `pnpm preview`。
 
-## 构建与验证
+## 验证修改
+
+默认构建主站预览。浏览器测试通过 Playwright 使用本机 Chrome，拦截外部请求。手动查看构建结果和搜索功能可运行 `pnpm preview`。
 
 ```sh
 pnpm lint
@@ -27,12 +29,7 @@ pnpm test:preview
 pnpm test:browser
 ```
 
-`pnpm typecheck` 运行 `astro check`。`pnpm test:preview` 会临时启动本地服务器，
-检查全部页面的标题、锚点、导航、表格、提示框、资源、代码复制内容、中文搜索索引与 404 状态。手动浏览请运行 `pnpm preview`。
-`pnpm test:browser` 通过 Playwright 调用本机 Chrome，拦截外部请求，在真实搜索框中检查 7 个关键词、排名、键盘选取和着陆锚点，另测主题切换、返回顶部及禁用脚本。
-
-默认构建主站，路径前缀为 `/`。镜像使用 `/hitokoto-developer-docs/`。
-验证镜像时，在同一终端为构建和预览设置相同的目标。两次构建都会重写 `dist/`。
+镜像使用 `/hitokoto-developer-docs/` 前缀。请在同一终端设置构建、测试与预览的目标。每次构建都会重写 `dist/`。
 
 ```sh
 export DOCS_TARGET=pages
@@ -42,20 +39,15 @@ pnpm test:browser
 unset DOCS_TARGET
 ```
 
-在 PowerShell 中使用 `$env:DOCS_TARGET = "pages"` 设置目标，使用 `Remove-Item Env:DOCS_TARGET` 恢复默认值。
-更换目标后请重新构建。
-主站预览与镜像默认不含 GA4、AdSense。正式构建开关、主站跳转、缓存刷新与回滚见[切换预演清单](ops/astro-rollout.md)。
+PowerShell 使用 `$env:DOCS_TARGET = "pages"` 设置目标，使用 `Remove-Item Env:DOCS_TARGET` 恢复默认值。
 
-## 迁移与贡献
+`pnpm typecheck` 运行 `astro check`。构建会校验站内链接。预览测试验证标题、导航、锚点、代码复制内容、资源、搜索索引、广告开关、旧地址及 404。浏览器测试验证 7 个检索词的排名与键盘跳转、主题切换、返回顶部、禁用脚本与镜像兼容页。
 
-- [旧站基线](tests/fixtures/vitepress-pages.json) 取自与源码对应的 `gh-pages` 提交。
-  清单记录 7 篇文档的标题、需兼容的路径和 49 个标题锚点。
-  `paths` 包含旧站输出路径与历史链接形式。镜像构建为 4 个旧地址生成 `.html` 兼容页。主站重定向由部署环境处理。
-- Markdown 站内链接和首页按钮使用以 `/` 开头的路径，无需手动添加镜像前缀。构建时由 `starlight-links-validator` 验证链接和锚点。
-  迁移期间，`scripts/check-content.mjs` 会核对旧站的内容数量。新增或删除内容时请复核对应的预期值。
-- Starlight 0.43.3 使用 `@astrojs/markdown-satteri` 0.4.x，因此暂时将它依赖的 `@astrojs/mdx` 固定为 8.1.6。
-  升级 Starlight 时请复核并移除已不需要的覆盖配置。
-- 旧站仍可用 `pnpm docs:dev`、`pnpm typecheck:legacy`、`pnpm docs:build` 和 `pnpm docs:serve`。
-  旧站的搜索配置见 `.env.example`，构建产物在 `docs/.vitepress/dist/`。为保持基线，暂不对两个会被新版 Oxfmt 改写的旧站文件重新排版。
-- 迁移 PR 请提交到 `migrate/astro`。CI 对主站和镜像分别构建和预览，不使用部署凭据。
-  仅推送到 `next` 会触发原有发布流程。
+[历史地址清单](tests/fixtures/vitepress-pages.json) 保留了 7 篇原文和 49 个标题锚点的兼容要求。增删页面或调整示例时，请同步复核清单、`scripts/check-content.mjs` 中的数量断言和 `scripts/build-aliases.mjs` 中的旧地址。Starlight 0.43.3 依赖的 MDX 版本暂时固定到 8.1.6，以免引入不同版本的 Markdown 处理器。升级时请复核该覆盖配置。
+
+## 发布
+
+PR 在两个独立任务中验证主站与镜像，均关闭 GA4 和 AdSense。推送到 `next` 会启动正式发布。合并前请按[上线与回滚清单](ops/astro-rollout.md) 确认 SSH 目标、源站路由、缓存和回滚准备。
+
+- [构建工作流](.github/workflows/ci.yml) 检出完整历史以生成更新时间。仅正式主站任务同时设置 `DOCS_TARGET=main` 和 `DOCS_RELEASE=production`，在 6 篇正文页加载 GA4 与广告。
+- [发布工作流](.github/workflows/cd.yml) 复用同一套构建和测试，按提交下载已验收的两份产物。主站通过 SSH 校验文件并切换版本，随后提交多吉云目录刷新。镜像发布到 `gh-pages` 分支。正式发布不再写入外部搜索索引。

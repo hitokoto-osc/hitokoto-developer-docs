@@ -3,6 +3,7 @@ name: Developer Docs
 on:
   pull_request:
     branches: [next, migrate/astro]
+  workflow_call:
 
 permissions:
   contents: read
@@ -17,14 +18,15 @@ jobs:
         target: [main, pages]
     env:
       DOCS_TARGET: ${{ matrix.target }}
+      DOCS_RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/next' && matrix.target == 'main' && 'production' || 'preview' }}
       ASTRO_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           cache: pnpm
@@ -35,13 +37,16 @@ jobs:
           pnpm lint
           pnpm fmt:check
           pnpm typecheck
-          pnpm typecheck:legacy
-      - name: Check the existing VitePress build
-        if: matrix.target == 'main'
-        run: pnpm docs:build
-        env:
-          VITE_MEILISEARCH_HOST: http://localhost:7700
-          VITE_MEILISEARCH_SEARCH_KEY: ci-placeholder
+          bash -n scripts/deploy-main.sh
       - run: pnpm build
       - run: pnpm test:preview
       - run: pnpm test:browser
+      - name: Save tested site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/next'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-${{ matrix.target }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
