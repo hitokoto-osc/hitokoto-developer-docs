@@ -1,12 +1,19 @@
 import { satteri } from "@astrojs/markdown-satteri";
 import starlight from "@astrojs/starlight";
-import { pluginCollapsibleSections } from "@expressive-code/plugin-collapsible-sections";
+import {
+  pluginCollapsibleSections,
+  pluginCollapsibleSectionsTexts,
+} from "@expressive-code/plugin-collapsible-sections";
 import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
 import { defineConfig } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
 
 const pages = process.env.DOCS_TARGET === "pages";
 const base = pages ? "/hitokoto-developer-docs" : "/";
+
+pluginCollapsibleSectionsTexts.overrideTexts("zh-CN", {
+  collapsedLines: "展开或收起 {lineCount} 行",
+});
 
 export default defineConfig({
   site: pages ? "https://hitokoto-osc.github.io" : "https://developer.hitokoto.cn",
@@ -50,6 +57,7 @@ export default defineConfig({
         minSyntaxHighlightingColorContrast: 5.5,
         plugins: [pluginLineNumbers(), pluginCollapsibleSections()],
         defaultProps: {
+          collapseStyle: "collapsible-start",
           overridesByLang: { bash: { showLineNumbers: false }, text: { showLineNumbers: false } },
         },
       },

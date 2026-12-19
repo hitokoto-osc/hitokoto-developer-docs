@@ -58,7 +58,7 @@ export function checkInventory(documents) {
     'pre[data-language="jsonc"]': 11,
     'pre[data-language="bash"]': 11,
     'pre[data-language="yaml"]': 2,
-    ".expressive-code details.ec-section": 4,
+    ".expressive-code .ec-section details summary": 4,
   };
   for (const [selector, value] of Object.entries(expected)) {
     assert.equal(count(selector), value, selector);
