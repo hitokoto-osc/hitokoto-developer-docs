@@ -7,7 +7,12 @@ export async function checkContent($, page) {
   const file = "src/content/" + page.source + (mdx ? "x" : "");
   const markdown = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
   const edit = "https://github.com/hitokoto-osc/hitokoto-developer-docs/edit/next/" + file;
-  assert.equal($(`a[href="${edit}"]`).length, 1, `Missing edit link for ${file}`);
+  const expectedLinks = page.source === "docs/index.md" ? 0 : 1;
+  assert.equal(
+    $(`a[href="${edit}"]`).length,
+    expectedLinks,
+    `Incorrect edit link count for ${file}`,
+  );
   for (const id of page.anchors) {
     assert.equal($(`[id="${id}"]`).length, 1, `Missing or duplicate anchor ${file}#${id}`);
   }

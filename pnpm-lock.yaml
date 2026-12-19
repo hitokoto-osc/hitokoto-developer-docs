@@ -111,6 +111,9 @@ importers:
       oxlint:
         specifier: 1.98.0
         version: 1.98.0
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
       starlight-links-validator:
         specifier: 0.27.2
         version: 0.27.2(@astrojs/starlight@0.43.3(astro@7.5.2(@types/node@26.6.12)(esbuild@0.27.7)(jiti@2.6.1)(sass@1.99.0)(terser@5.46.1)(yaml@2.9.1))(typescript@6.0.3))(astro@7.5.2(@types/node@26.6.12)(esbuild@0.27.7)(jiti@2.6.1)(sass@1.99.0)(terser@5.46.1)(yaml@2.9.1))
@@ -4410,6 +4413,11 @@ packages:
 
   pkg-types@2.3.0:
     resolution: {integrity: sha512-SIqCzDRg0s9npO5XQ3tNZioRY1uK06lA41ynBC1YmFTmnY6FjUjVt6s4LoADmwoig1qqD0oK8h1p/8mlMx8Oig==}
+
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -9872,6 +9880,8 @@ snapshots:
       confbox: 0.2.4
       exsolve: 1.0.8
       pathe: 2.0.3
+
+  playwright-core@1.66.1: {}
 
   possible-typed-array-names@1.1.0: {}
 

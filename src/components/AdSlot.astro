@@ -1,0 +1,42 @@
+---
+import { mainRelease } from "../release";
+interface Props {
+  placement: "sidebar" | "footer";
+}
+const sidebar = Astro.props.placement === "sidebar";
+---
+
+{mainRelease && Astro.locals.starlightRoute.entry.data.template === "doc" && (
+  <div class:list={["ad-slot", "print:hidden", { sidebar }]} data-pagefind-ignore>
+    <ins
+      class="adsbygoogle"
+      style="display: block"
+      data-ad-client="ca-pub-8868204327924354"
+      data-ad-slot={sidebar ? "1137431788" : "7449637304"}
+      data-ad-format={sidebar ? "rectangle, horizontal" : "horizontal"}
+      data-full-width-responsive={sidebar ? "false" : "true"}
+    ></ins>
+    <script is:inline>
+      // The desktop table of contents has no width on mobile.
+      {
+        const slot = document.currentScript.previousElementSibling;
+        const observer = new ResizeObserver(() => {
+          if (!slot.offsetWidth) return;
+          observer.disconnect();
+          (window.adsbygoogle = window.adsbygoogle || []).push({});
+        });
+        observer.observe(slot);
+      }
+    </script>
+  </div>
+)}
+
+<style>
+  .ad-slot {
+    margin-block-start: 2rem;
+    min-height: 100px;
+  }
+  .ad-slot.sidebar {
+    min-height: 250px;
+  }
+</style>

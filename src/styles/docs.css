@@ -1,4 +1,66 @@
+:root {
+  --sl-color-accent-low: #292452;
+  --sl-color-accent: #a89bff;
+  --sl-color-accent-high: #ddd8ff;
+  --sl-color-text-accent: #b7afff;
+  --sl-color-bg: #15151e;
+  --sl-color-bg-nav: #1b1b27;
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --title-gradient: linear-gradient(112deg, #cb91ff, #969cff 55%, #58d7ff);
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #edeaff;
+  --sl-color-accent: #5745ca;
+  --sl-color-accent-high: #302077;
+  --sl-color-text-accent: #5745ca;
+  --sl-color-bg: #fff;
+  --sl-color-bg-nav: #f9f9ff;
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --title-gradient: linear-gradient(112deg, #8725db, #524ddc 55%, #0878ae);
+}
+
+.hero h1 {
+  width: fit-content;
+  background: var(--title-gradient);
+  background-clip: text;
+  color: transparent;
+  font-weight: 750;
+}
+
+.hero > img {
+  width: min(46vw, 17rem);
+  filter: drop-shadow(-1.5rem 0 3rem #bd34fe40) drop-shadow(1.5rem 1rem 3rem #41d1ff38);
+}
+
+.hero .tagline {
+  text-wrap: balance;
+}
+
+[data-has-hero] .card {
+  border-radius: 1rem;
+  border-color: var(--sl-color-hairline-light);
+  background: var(--sl-color-bg-nav);
+  gap: 0.75rem;
+  padding: 1.6rem;
+}
+
+@media (forced-colors: active), print {
+  .hero h1 {
+    color: CanvasText;
+  }
+}
+
 @media (min-width: 50rem) {
+  .hero {
+    padding-block: clamp(2rem, 7vh, 6rem);
+  }
+
+  .hero:not(:has(img)) {
+    grid-template-columns: 1fr;
+    padding-bottom: 1rem;
+  }
+
   [data-has-hero] .card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

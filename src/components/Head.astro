@@ -1,0 +1,25 @@
+---
+import Head from "@astrojs/starlight/components/Head.astro";
+import { mainRelease } from "../release";
+---
+
+<Head />
+{mainRelease && Astro.locals.starlightRoute.entry.data.template === "doc" && (
+  <>
+    <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-QL2J611R9Q"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        window.dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+      gtag("config", "G-QL2J611R9Q");
+    </script>
+    <script
+      is:inline
+      async
+      crossorigin="anonymous"
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8868204327924354"
+    ></script>
+  </>
+)}
