@@ -93,6 +93,109 @@ async function checkBackToTop(page, label) {
   await page.waitForFunction(() => window.scrollY === 0);
 }
 
+async function checkCodeBlocksAndGroups(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Stub clipboard.writeText to capture exact copied payloads across all 53 code blocks.
+  await page.addInitScript(() => {
+    window.copiedPayloads = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedPayloads.push(text);
+        },
+      },
+    });
+  });
+
+  const routes = baseline.pages.map(({ paths }) => paths[0].slice(1).replace(/\.html$/, "/"));
+  let totalCopyButtons = 0;
+  let totalCollapsibles = 0;
+
+  for (const route of routes) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.goto(base + route);
+    // oxlint-disable-next-line no-await-in-loop
+    const summary = await page.evaluate(async () => {
+      const blocks = [...document.querySelectorAll(".expressive-code")];
+      let copied = 0;
+      const issues = [];
+      for (const block of blocks) {
+        const frame = block.querySelector(".frame");
+        const pre = block.querySelector("pre[data-language]");
+        const btn = block.querySelector("button[data-code]");
+        if (!frame || !pre || !btn) {
+          issues.push("Missing frame, pre, or copy button");
+          continue;
+        }
+        const lang = pre.getAttribute("data-language");
+        const afterContent = getComputedStyle(pre, "::after").content;
+        if (afterContent !== `"${lang}"`) {
+          issues.push(`Expected ::after language "${lang}", got ${afterContent}`);
+        }
+        const inTabs = Boolean(block.closest("starlight-tabs"));
+        const radiusTarget = inTabs ? block.closest("starlight-tabs") : frame;
+        if (Number.parseFloat(getComputedStyle(radiusTarget).borderTopLeftRadius) < 8) {
+          issues.push(`Expected rounded corners on ${inTabs ? "code group" : lang}`);
+        }
+        const expectedCode = btn.getAttribute("data-code").replaceAll("\x7f", "\n");
+        const beforeCount = window.copiedPayloads.length;
+        btn.click();
+        if (window.copiedPayloads.length !== beforeCount + 1) {
+          issues.push(`Copy button did not invoke clipboard for ${lang}`);
+          continue;
+        }
+        const actualCode = window.copiedPayloads.at(-1);
+        if (actualCode !== expectedCode) {
+          issues.push(`Clipboard mismatch for ${lang}`);
+          continue;
+        }
+        copied++;
+      }
+
+      const detailsList = [...document.querySelectorAll(".expressive-code .ec-section details")];
+      let toggled = 0;
+      for (const details of detailsList) {
+        const summaryEl = details.querySelector("summary");
+        if (!summaryEl) continue;
+        const initialOpen = details.open;
+        summaryEl.click();
+        if (details.open === initialOpen) {
+          issues.push("Collapsible section failed to expand");
+          continue;
+        }
+        summaryEl.click();
+        if (details.open !== initialOpen) {
+          issues.push("Collapsible section failed to collapse");
+          continue;
+        }
+        toggled++;
+      }
+      return { copied, toggled, issues };
+    });
+    assert.deepEqual(summary.issues, [], `Codeblock issues on ${route}`);
+    totalCopyButtons += summary.copied;
+    totalCollapsibles += summary.toggled;
+  }
+
+  assert.equal(totalCopyButtons, 53, "Expected all 53 codeblock copy buttons to succeed");
+  assert.equal(totalCollapsibles, 4, "Expected all 4 collapsible sections to toggle");
+
+  // Verify unified 5-tab Code Group on /sentence/demo/
+  await page.goto(base + "sentence/demo/");
+  const tabLabels = ["接口选择器", "Fetch API", "Axios", "jQuery", "XMLHttpRequest"];
+  for (const label of tabLabels) {
+    const tab = page.getByRole("tab", { name: label });
+    // oxlint-disable-next-line no-await-in-loop
+    await tab.click();
+    // oxlint-disable-next-line no-await-in-loop
+    assert.equal(await tab.getAttribute("aria-selected"), "true");
+  }
+  console.log(
+    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and 5-tab code group.`,
+  );
+}
+
 async function checkSpaNavigationAndInteractions(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(base);
@@ -187,6 +290,7 @@ try {
     // oxlint-disable-next-line no-await-in-loop
     await checkSearch(page, query);
   }
+  await checkCodeBlocksAndGroups(page);
   await checkSpaNavigationAndInteractions(page);
   await checkThemeAndMobile(page);
   await page.goto(base + "missing-page/");

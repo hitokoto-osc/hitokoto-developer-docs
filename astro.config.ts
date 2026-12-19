@@ -69,6 +69,21 @@ export default defineConfig({
         themes: ["github-dark-default", "github-light-default"],
         minSyntaxHighlightingColorContrast: 5.5,
         plugins: [pluginLineNumbers(), pluginCollapsibleSections()],
+        styleOverrides: {
+          borderRadius: "0.625rem",
+          borderWidth: "1px",
+          codeFontSize: "0.84375rem",
+          codeLineHeight: "1.65",
+          codePaddingBlock: "0.85rem",
+          codePaddingInline: "1.1rem",
+          uiPaddingBlock: "0.35rem",
+          uiPaddingInline: "1rem",
+          frames: {
+            editorTabBorderRadius: "0.55rem",
+            editorActiveTabIndicatorHeight: "2px",
+            editorActiveTabIndicatorTopColor: "var(--sl-color-accent)",
+          },
+        },
         defaultProps: {
           collapseStyle: "collapsible-start",
           overridesByLang: { bash: { showLineNumbers: false }, text: { showLineNumbers: false } },
