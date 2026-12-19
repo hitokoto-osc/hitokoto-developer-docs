@@ -1,4 +1,4 @@
-import { EnhanceAppContext } from "vitepress";
+import type { EnhanceAppContext } from "vitepress";
 
 interface Options {
   adClient: string;

@@ -1,0 +1,8 @@
+{
+  "ignorePatterns": [
+    ".astro",
+    "dist",
+    "docs/.vitepress/theme/components/MeiliSearch.vue",
+    "docs/core/interface.md"
+  ]
+}

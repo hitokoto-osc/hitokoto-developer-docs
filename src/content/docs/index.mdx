@@ -1,0 +1,17 @@
+---
+title: 一言开发者中心
+description: 用代码表达言语的魅力，用代码书写山河的壮丽。
+head:
+  - tag: title
+    content: 一言开发者中心 | 用代码表达言语的魅力，用代码书写山河的壮丽。
+---
+
+import { LinkCard } from "@astrojs/starlight/components";
+
+通过一言语句接口，你可以为网页获取一句随机的文字。
+
+<LinkCard
+  title="使用示例"
+  description="发送请求，在 JSON 响应中找到一言正文和出处。"
+  href={`${import.meta.env.BASE_URL}sentence/demo/`}
+/>

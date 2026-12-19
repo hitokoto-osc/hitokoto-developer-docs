@@ -11,5 +11,5 @@
     "no-debugger": "error",
     "import/no-unassigned-import": "off"
   },
-  "ignorePatterns": ["dist", "node_modules", "docs/.vitepress/cache"]
+  "ignorePatterns": [".astro", "dist", "node_modules", "docs/.vitepress/cache"]
 }
