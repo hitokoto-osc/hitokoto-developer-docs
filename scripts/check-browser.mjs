@@ -42,6 +42,7 @@ async function checkSearch(page, [term, destination]) {
     href.href,
   );
   const links = await page.locator("dialog a").evaluateAll((els) => els.map((el) => el.href));
+  assert.match(await page.locator("dialog .pagefind-ui__message").textContent(), /找到 \d+ 条/);
   const rank = links.filter((url) => !url.includes("#")).indexOf(base + path) + 1;
   assert.ok(rank >= 1 && rank <= 3, term + " missing from top three pages");
   // Focus each intervening result with a real keypress, including section links.
