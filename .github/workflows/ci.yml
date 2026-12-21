@@ -2,50 +2,51 @@ name: Developer Docs
 
 on:
   pull_request:
-    branches: [next]
+    branches: [next, migrate/astro]
+  workflow_call:
+
+permissions:
+  contents: read
+
 jobs:
   ci:
-    name: Build/Test
+    name: Build/Test (${{ matrix.target }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        node-version: [24]
+        target: [main, pages]
+    env:
+      DOCS_TARGET: ${{ matrix.target }}
+      DOCS_RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/next' && matrix.target == 'main' && 'production' || 'preview' }}
+      ASTRO_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v6
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: ${{ matrix.node-version }}
-      - uses: pnpm/action-setup@v2
-        name: Install pnpm
-        id: pnpm-install
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          version: 10
-          run_install: false
-
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check lint, formatting and types
+        if: matrix.target == 'main'
         run: |
-          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-
-      - uses: actions/cache@v5
-        name: Setup pnpm cache
+          pnpm lint
+          pnpm fmt:check
+          pnpm typecheck
+          bash -n scripts/deploy-main.sh
+      - run: pnpm build
+      - run: pnpm test:preview
+      - run: pnpm test:browser
+      - name: Save tested site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/next'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-      - name: Install dependencies...
-        run: pnpm install
-      - name: Lint...
-        run: pnpm lint
-      - name: Format check...
-        run: pnpm fmt:check
-      - name: Type check...
-        run: pnpm typecheck
-      - name: Build Docs...
-        run: pnpm docs:build
-        env:
-          VITE_MEILISEARCH_HOST: ${{ secrets.MEILISEARCH_HOST || 'http://localhost:7700' }}
-          VITE_MEILISEARCH_SEARCH_KEY: ${{ secrets.MEILISEARCH_SEARCH_KEY || 'placeholder' }}
+          name: docs-${{ matrix.target }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14

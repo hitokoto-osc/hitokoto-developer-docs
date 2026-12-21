@@ -1,0 +1,292 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+
+const base = import.meta.env.BASE_URL;
+const pathname = Astro.url.pathname;
+const shortcuts = [
+  { label: "首页", href: base, active: pathname === base },
+  { label: "语句接口", href: base + "sentence/", active: pathname.startsWith(base + "sentence/") },
+  { label: "核心接口", href: base + "core/", active: pathname.startsWith(base + "core/") },
+];
+const relatedLinks = [
+  { label: "主站", href: "https://hitokoto.cn/" },
+  { label: "统计", href: "https://hitokoto.cn/status" },
+  { label: "关于我们", href: "https://hitokoto.cn/about" },
+];
+---
+
+<nav class="header-nav" aria-label="快捷导航">
+  {shortcuts.map(({ label, href, active }) => (
+    <a class="nav-link" href={href} aria-current={active ? "page" : undefined}>
+      {label}
+    </a>
+  ))}
+  <div class="nav-dropdown" data-open="false">
+    <button type="button" class="nav-dropdown__trigger" aria-expanded="false" aria-haspopup="menu">
+      <span>一言相关</span>
+      <Icon name="down-caret" size="0.95em" class="nav-dropdown__caret" />
+    </button>
+    <div class="nav-dropdown__menu" role="menu" aria-label="一言相关">
+      {relatedLinks.map(({ label, href }) => (
+        <a
+          class="nav-dropdown__item"
+          role="menuitem"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span>{label}</span>
+          <Icon name="external" size="0.8em" class="nav-dropdown__ext" />
+        </a>
+      ))}
+    </div>
+  </div>
+</nav>
+
+<script>
+  declare global {
+    interface Window {
+      hitokotoHeaderNavInit?: boolean;
+    }
+  }
+
+  function closeAll(except?: Element | null) {
+    document.querySelectorAll<HTMLElement>(".nav-dropdown").forEach((dropdown) => {
+      if (dropdown === except) return;
+      dropdown.dataset.open = "false";
+      dropdown
+        .querySelector<HTMLButtonElement>(".nav-dropdown__trigger")
+        ?.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  if (!window.hitokotoHeaderNavInit) {
+    window.hitokotoHeaderNavInit = true;
+
+    document.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const trigger = target?.closest<HTMLButtonElement>(".nav-dropdown__trigger");
+      if (trigger) {
+        const dropdown = trigger.closest<HTMLElement>(".nav-dropdown");
+        if (!dropdown) return;
+        const willOpen = dropdown.dataset.open !== "true";
+        closeAll(dropdown);
+        delete dropdown.dataset.dismissed;
+        dropdown.dataset.open = willOpen ? "true" : "false";
+        trigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        return;
+      }
+      if (!target?.closest(".nav-dropdown")) {
+        closeAll();
+      }
+    });
+
+    document.addEventListener(
+      "pointerleave",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target?.classList.contains("nav-dropdown")) {
+          delete (target as HTMLElement).dataset.dismissed;
+        }
+      },
+      true,
+    );
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const activeDropdown = document.querySelector<HTMLElement>(
+        '.nav-dropdown[data-open="true"], .nav-dropdown:hover, .nav-dropdown:focus-within',
+      );
+      if (!activeDropdown) return;
+      const trigger = activeDropdown.querySelector<HTMLButtonElement>(".nav-dropdown__trigger");
+      activeDropdown.dataset.dismissed = "true";
+      closeAll();
+      if (activeDropdown.contains(document.activeElement)) {
+        trigger?.focus();
+      }
+    });
+
+    document.addEventListener("astro:before-preparation", () => closeAll());
+    document.addEventListener("astro:after-swap", () => closeAll());
+  }
+</script>
+
+<style>
+  .header-nav {
+    display: none;
+  }
+
+  @media (min-width: 50rem) {
+    .header-nav {
+      display: flex;
+      flex-shrink: 0;
+      margin-inline-start: auto;
+      align-items: center;
+      padding-inline-start: clamp(0.75rem, 1.4vw, 1.5rem);
+      gap: clamp(0.875rem, 1.5vw, 1.625rem);
+      font-size: 0.875rem;
+      white-space: nowrap;
+    }
+
+    .nav-link,
+    .nav-dropdown__trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding-block: 0.45rem;
+      border-radius: 0.375rem;
+      color: var(--sl-color-gray-1);
+      text-decoration: none;
+      font-weight: 500;
+      line-height: 1.4;
+      transition: color 0.2s ease;
+    }
+
+    .nav-link:focus-visible,
+    .nav-dropdown__trigger:focus-visible {
+      outline: 2px solid var(--sl-color-accent);
+      outline-offset: 2px;
+    }
+
+    .nav-link:hover,
+    .nav-link[aria-current="page"],
+    .nav-dropdown__trigger:hover,
+    .nav-dropdown[data-open="true"] .nav-dropdown__trigger {
+      color: var(--sl-color-text-accent);
+    }
+
+    .nav-link[aria-current="page"] {
+      font-weight: 600;
+    }
+
+    .nav-dropdown {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .nav-dropdown__trigger {
+      border: 0;
+      background: transparent;
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      padding-inline: 0;
+    }
+
+    .nav-dropdown__caret {
+      color: var(--sl-color-gray-3);
+      transition:
+        transform 0.22s ease,
+        color 0.2s ease;
+    }
+
+    .nav-dropdown:hover:not([data-dismissed="true"]) .nav-dropdown__caret,
+    .nav-dropdown__menu:focus-within ~ .nav-dropdown__caret,
+    .nav-dropdown[data-open="true"] .nav-dropdown__caret {
+      color: var(--sl-color-text-accent);
+      transform: rotate(180deg);
+    }
+
+    /* Invisible bridge prevents accidental close while moving pointer from trigger to menu. */
+    .nav-dropdown::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: -0.75rem;
+      height: 0.65rem;
+    }
+
+    .nav-dropdown__menu {
+      position: absolute;
+      inset-block-start: calc(100% + 0.45rem);
+      inset-inline-end: -0.5rem;
+      min-width: 8.75rem;
+      padding: 0.4rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--sl-color-hairline-light);
+      background: color-mix(in srgb, var(--sl-color-bg-nav) 96%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow:
+        0 12px 32px rgba(6, 5, 22, 0.28),
+        0 2px 6px rgba(6, 5, 22, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(-4px);
+      transition:
+        opacity 0.18s ease,
+        transform 0.18s ease,
+        visibility 0.18s ease;
+      z-index: 30;
+    }
+
+    :global(:root[data-theme="light"]) .nav-dropdown__menu {
+      background: color-mix(in srgb, var(--sl-color-bg) 97%, transparent);
+      box-shadow:
+        0 12px 32px rgba(34, 24, 92, 0.12),
+        0 2px 6px rgba(34, 24, 92, 0.06);
+    }
+
+    .nav-dropdown:hover:not([data-dismissed="true"]) .nav-dropdown__menu,
+    .nav-dropdown__menu:focus-within,
+    .nav-dropdown[data-open="true"] .nav-dropdown__menu {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .nav-dropdown__item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.45rem 0.7rem;
+      border-radius: 0.45rem;
+      font-size: 0.84375rem;
+      font-weight: 500;
+      color: var(--sl-color-gray-1);
+      text-decoration: none;
+      transition:
+        color 0.16s ease,
+        background-color 0.16s ease;
+    }
+
+    .nav-dropdown__item:hover,
+    .nav-dropdown__item:focus-visible {
+      color: var(--sl-color-text-accent);
+      background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+    }
+
+    .nav-dropdown__ext {
+      color: var(--sl-color-gray-3);
+      opacity: 0.75;
+      transition:
+        transform 0.16s ease,
+        color 0.16s ease,
+        opacity 0.16s ease;
+    }
+
+    .nav-dropdown__item:hover .nav-dropdown__ext {
+      color: var(--sl-color-text-accent);
+      opacity: 1;
+      transform: translate(1px, -1px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-link,
+    .nav-dropdown__trigger,
+    .nav-dropdown__caret,
+    .nav-dropdown__menu,
+    .nav-dropdown__item,
+    .nav-dropdown__ext {
+      transition: none;
+    }
+  }
+</style>

@@ -1,22 +1,5 @@
 {
-  "compilerOptions": {
-    "module": "esnext",
-    "target": "es2016",
-    "lib": ["dom", "esnext"],
-    "strict": true,
-    "esModuleInterop": true,
-    "incremental": false,
-    "skipLibCheck": true,
-    "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "noUnusedLocals": true,
-    "strictNullChecks": true,
-    "forceConsistentCasingInFileNames": true,
-    "paths": {
-      "@/*": ["./docs/.vitepress/*"],
-      "~/*": ["./*"]
-    }
-  },
-  "include": ["./**/*", "./docs/.vitepress/**/*"],
-  "exclude": ["dist", "node_modules", "cypress"]
+  "extends": "astro/tsconfigs/strict",
+  "include": [".astro/types.d.ts", "src/**/*", "astro.config.ts"],
+  "exclude": ["dist"]
 }

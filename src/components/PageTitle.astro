@@ -1,0 +1,8 @@
+---
+import PageTitle from "@astrojs/starlight/components/PageTitle.astro";
+---
+
+<!-- Keep the VitePress heading fragment alongside Starlight's _top target. -->
+<div id={Astro.locals.starlightRoute.entry.data.title}>
+  <PageTitle />
+</div>

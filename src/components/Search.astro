@@ -1,0 +1,67 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+import HeaderNav from "./HeaderNav.astro";
+---
+
+<div class="search-persist" transition:persist="starlight-search">
+  <Search {...Astro.props} />
+</div>
+<!-- Share Starlight's flexible header column so the search field can shrink first. -->
+<HeaderNav />
+
+<script>
+  import type { TransitionBeforeSwapEvent } from "astro:transitions/client";
+
+  declare global {
+    interface Window {
+      hitokotoSearchInit?: boolean;
+    }
+  }
+
+  if (!window.hitokotoSearchInit) {
+    window.hitokotoSearchInit = true;
+
+    document.addEventListener("keydown", (event) => {
+      if (!(event instanceof KeyboardEvent) || event.defaultPrevented || event.isComposing) return;
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      const dialog = document.querySelector("site-search dialog");
+      if (!(dialog instanceof HTMLDialogElement) || !dialog.open) return;
+      const items = [
+        ...dialog.querySelectorAll<HTMLElement>(".pagefind-ui__search-input, a[href]"),
+      ];
+      const index = items.findIndex((item) => item === event.target);
+      if (index < 0 || items.length < 2) return;
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      items[(index + step + items.length) % items.length]?.focus();
+    });
+
+    document.addEventListener("astro:before-preparation", () => {
+      const dialog = document.querySelector("site-search dialog");
+      if (dialog instanceof HTMLDialogElement && dialog.open) {
+        dialog.close();
+      }
+      document.body.removeAttribute("data-search-modal-open");
+    });
+
+    // Prevent incoming <site-search> from upgrading and mounting duplicate Pagefind UIs
+    // or window keydown listeners before Astro moves the persisted live instance into place.
+    document.addEventListener("astro:before-swap", (event) => {
+      const swapEvent = event as TransitionBeforeSwapEvent;
+      if (
+        !document.querySelector('[data-astro-transition-persist="starlight-search"] site-search')
+      ) {
+        return;
+      }
+      swapEvent.newDocument
+        .querySelector('[data-astro-transition-persist="starlight-search"]')
+        ?.replaceChildren();
+    });
+  }
+</script>
+
+<style>
+  .search-persist {
+    display: contents;
+  }
+</style>

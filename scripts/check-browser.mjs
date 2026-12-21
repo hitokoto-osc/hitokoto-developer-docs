@@ -1,0 +1,321 @@
+import assert from "node:assert/strict";
+import { preview } from "astro";
+import { chromium } from "playwright-core";
+import baseline from "../tests/fixtures/vitepress-pages.json" with { type: "json" };
+
+const pages = process.env.DOCS_TARGET === "pages";
+const browser = await chromium.launch({ channel: "chrome" });
+const server = await preview({ server: { host: "127.0.0.1", port: 0 } });
+const base = `http://127.0.0.1:${server.port}/` + (pages ? "hitokoto-developer-docs/" : "");
+const errors = [];
+
+async function openPage(options = {}) {
+  const page = await browser.newPage(options);
+  page.setDefaultTimeout(10000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base) ? route.continue() : route.abort(),
+  );
+  return page;
+}
+
+const queries = [
+  ["重置令牌", "core/interface/#用户信息"],
+  ["请求参数", "sentence/#请求参数"],
+  ["审核标记", "core/interface/#句子相关"],
+  ["/auth/login", "core/interface/#身份认证"],
+  ["min_length", "sentence/#请求参数"],
+  ["from_who", "sentence/#返回信息"],
+  ["docker-compose", "sentence/deploy/#使用-docker-compose-启动服务"],
+];
+
+async function checkSearch(page, [term, destination]) {
+  await page.goto(base);
+  await page.locator("dialog input").waitFor({ state: "attached" });
+  await page.keyboard.press("Control+k");
+  const input = page.locator("dialog input");
+  await input.fill(term);
+  const [path, id] = destination.split("#");
+  const href = new URL(base + destination);
+  await page.waitForFunction(
+    (url) => [...document.querySelectorAll("dialog a")].some((link) => link.href === url),
+    href.href,
+  );
+  const links = await page.locator("dialog a").evaluateAll((els) => els.map((el) => el.href));
+  assert.match(await page.locator("dialog .pagefind-ui__message").textContent(), /找到 \d+ 条/);
+  const rank = links.filter((url) => !url.includes("#")).indexOf(base + path) + 1;
+  assert.ok(rank >= 1 && rank <= 3, term + " missing from top three pages");
+  // Focus each intervening result with a real keypress, including section links.
+  const steps = links.indexOf(href.href) + 1;
+  for (let i = 0; i < steps; i++) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.keyboard.press("ArrowDown");
+  }
+  assert.equal(await page.evaluate(() => document.activeElement.href), href.href, term);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(href.href);
+  await page.locator(`[id="${id}"]`).waitFor();
+  console.log(`${term} → ${destination} (#${rank})`);
+}
+
+async function checkHeaderDropdown(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(base);
+  const trigger = page.locator('header .nav-dropdown__trigger:has-text("一言相关")');
+  await trigger.waitFor({ state: "visible" });
+  await trigger.click();
+  assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+  const menuItems = page.locator('header .nav-dropdown__menu a[role="menuitem"]');
+  await menuItems.first().waitFor({ state: "visible" });
+  assert.deepEqual(await menuItems.evaluateAll((els) => els.map((el) => el.getAttribute("href"))), [
+    "https://hitokoto.cn/",
+    "https://hitokoto.cn/status",
+    "https://hitokoto.cn/about",
+  ]);
+  await page.keyboard.press("Escape");
+  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+}
+
+async function checkBackToTop(page, label) {
+  await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
+  const button = page.getByRole("button", { name: "返回顶部" });
+  await button.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const el = document.getElementById("back-to-top");
+    return el && Number(el.dataset.progress) > 0;
+  });
+  const dashOffsetBefore = await page.evaluate(() => {
+    const ring = document.querySelector("#back-to-top .btt-ring-progress");
+    return Number.parseFloat(ring?.style.strokeDashoffset || "126");
+  });
+  assert.ok(dashOffsetBefore < 125, `${label}: progress ring did not advance`);
+  await button.click();
+  await page.waitForFunction(() => window.scrollY === 0);
+}
+
+async function checkCodeBlocksAndGroups(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Stub clipboard.writeText to capture exact copied payloads across all 53 code blocks.
+  await page.addInitScript(() => {
+    window.copiedPayloads = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedPayloads.push(text);
+        },
+      },
+    });
+  });
+
+  const routes = baseline.pages.map(({ paths }) => paths[0].slice(1).replace(/\.html$/, "/"));
+  let totalCopyButtons = 0;
+  let totalCollapsibles = 0;
+
+  for (const route of routes) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.goto(base + route);
+    // oxlint-disable-next-line no-await-in-loop
+    const summary = await page.evaluate(async () => {
+      const blocks = [...document.querySelectorAll(".expressive-code")];
+      let copied = 0;
+      const issues = [];
+      for (const block of blocks) {
+        const frame = block.querySelector(".frame");
+        const pre = block.querySelector("pre[data-language]");
+        const btn = block.querySelector("button[data-code]");
+        if (!frame || !pre || !btn) {
+          issues.push("Missing frame, pre, or copy button");
+          continue;
+        }
+        const lang = pre.getAttribute("data-language");
+        const afterContent = getComputedStyle(pre, "::after").content;
+        if (afterContent !== `"${lang}"`) {
+          issues.push(`Expected ::after language "${lang}", got ${afterContent}`);
+        }
+        const inTabs = Boolean(block.closest("starlight-tabs"));
+        const radiusTarget = inTabs ? block.closest("starlight-tabs") : frame;
+        if (Number.parseFloat(getComputedStyle(radiusTarget).borderTopLeftRadius) < 8) {
+          issues.push(`Expected rounded corners on ${inTabs ? "code group" : lang}`);
+        }
+        const expectedCode = btn.getAttribute("data-code").replaceAll("\x7f", "\n");
+        const beforeCount = window.copiedPayloads.length;
+        btn.click();
+        if (window.copiedPayloads.length !== beforeCount + 1) {
+          issues.push(`Copy button did not invoke clipboard for ${lang}`);
+          continue;
+        }
+        const actualCode = window.copiedPayloads.at(-1);
+        if (actualCode !== expectedCode) {
+          issues.push(`Clipboard mismatch for ${lang}`);
+          continue;
+        }
+        copied++;
+      }
+
+      const detailsList = [...document.querySelectorAll(".expressive-code .ec-section details")];
+      let toggled = 0;
+      for (const details of detailsList) {
+        const summaryEl = details.querySelector("summary");
+        if (!summaryEl) continue;
+        const initialOpen = details.open;
+        summaryEl.click();
+        if (details.open === initialOpen) {
+          issues.push("Collapsible section failed to expand");
+          continue;
+        }
+        summaryEl.click();
+        if (details.open !== initialOpen) {
+          issues.push("Collapsible section failed to collapse");
+          continue;
+        }
+        toggled++;
+      }
+      return { copied, toggled, issues };
+    });
+    assert.deepEqual(summary.issues, [], `Codeblock issues on ${route}`);
+    totalCopyButtons += summary.copied;
+    totalCollapsibles += summary.toggled;
+  }
+
+  assert.equal(totalCopyButtons, 53, "Expected all 53 codeblock copy buttons to succeed");
+  assert.equal(totalCollapsibles, 4, "Expected all 4 collapsible sections to toggle");
+
+  // Verify unified 5-tab Code Group on /sentence/demo/
+  await page.goto(base + "sentence/demo/");
+  const tabLabels = ["接口选择器", "Fetch API", "Axios", "jQuery", "XMLHttpRequest"];
+  for (const label of tabLabels) {
+    const tab = page.getByRole("tab", { name: label });
+    // oxlint-disable-next-line no-await-in-loop
+    await tab.click();
+    // oxlint-disable-next-line no-await-in-loop
+    assert.equal(await tab.getAttribute("aria-selected"), "true");
+  }
+  console.log(
+    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and 5-tab code group.`,
+  );
+}
+
+async function checkSpaNavigationAndInteractions(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(base);
+  await page.locator("#route-progress").waitFor({ state: "attached" });
+
+  // SPA navigate: Home -> Introduce -> Sentence -> Demo -> Back -> Forward
+  await page.locator('.hero .actions a[href$="introduce/"]').click();
+  await page.waitForURL(base + "introduce/");
+  await page.locator('nav.sidebar a[href$="sentence/"]').click();
+  await page.waitForURL(base + "sentence/");
+
+  // Verify TOC active marker updates on scroll
+  await page.evaluate(() => {
+    document.getElementById("返回信息")?.scrollIntoView({ behavior: "instant" });
+  });
+  await page.waitForFunction(() => {
+    const active = document.querySelector('.hitokoto-toc starlight-toc a[aria-current="true"]');
+    return Boolean(active);
+  });
+
+  // Verify desktop BackToTop click works even with right sidebar visible (regression check)
+  await checkBackToTop(page, "desktop");
+
+  // Navigate to demo page and verify Tabs switching works after ClientRouter swap
+  await page.locator('nav.sidebar a[href$="sentence/demo/"]').click();
+  await page.waitForURL(base + "sentence/demo/");
+  const axiosTab = page.getByRole("tab", { name: "Axios" });
+  await axiosTab.click();
+  assert.equal(await axiosTab.getAttribute("aria-selected"), "true");
+
+  // Verify browser Back / Forward under ClientRouter
+  await page.goBack();
+  await page.waitForURL(base + "sentence/");
+  await page.goForward();
+  await page.waitForURL(base + "sentence/demo/");
+
+  // Verify Ctrl+K search still works cleanly after multiple ClientRouter navigations
+  await page.keyboard.press("Control+k");
+  await page.locator("dialog input").waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await page.locator("dialog").waitFor({ state: "hidden" });
+}
+
+async function checkThemeAndMobile(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(base + "sentence/");
+  const picker = page.locator(".theme-picker select:visible");
+  await picker.selectOption("dark");
+  await page.locator("html[data-theme=dark]").waitFor();
+  // Theme persists across ClientRouter navigation
+  await page.locator('nav.sidebar a[href$="core/"]').click();
+  await page.waitForURL(base + "core/");
+  await page.locator("html[data-theme=dark]").waitFor();
+  assert.equal(await picker.inputValue(), "dark");
+
+  await page.reload();
+  assert.equal(await picker.inputValue(), "dark");
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await picker.selectOption("auto");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.locator("html[data-theme=dark]").waitFor();
+
+  // Mobile 390px viewport check + BackToTop
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + "sentence/");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await checkBackToTop(page, "mobile");
+}
+
+async function checkAlias(path) {
+  const page = await openPage();
+  const query = "?lang=zh&src=a%2Bb#_top";
+  await page.goto(base + path.slice(1) + query);
+  await page.waitForURL(base + path.slice(1, -5) + "/" + query);
+  await page.close();
+}
+
+try {
+  const page = await openPage({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(base);
+  const shortcuts = page.getByRole("navigation", { name: "快捷导航" });
+  assert.ok(await shortcuts.isVisible());
+  await checkHeaderDropdown(page);
+  await page.locator("dialog input").waitFor({ state: "attached" });
+  await page.keyboard.press("Meta+k");
+  await page.locator("dialog input").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  for (const query of queries) {
+    // oxlint-disable-next-line no-await-in-loop
+    await checkSearch(page, query);
+  }
+  await checkCodeBlocksAndGroups(page);
+  await checkSpaNavigationAndInteractions(page);
+  await checkThemeAndMobile(page);
+  await page.goto(base + "missing-page/");
+  assert.ok(await page.locator("#hitokoto").textContent());
+
+  const plain = await openPage({ javaScriptEnabled: false });
+  await plain.setViewportSize({ width: 390, height: 844 });
+  await plain.goto(base);
+  assert.equal(await plain.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.ok(!(await plain.getByRole("navigation", { name: "快捷导航" }).isVisible()));
+  await plain.goto(base + "core/interface/");
+  assert.ok((await plain.locator("main pre").count()) > 0);
+  await plain.goto(base + "missing-page/");
+  assert.ok(await plain.locator("#hitokoto").textContent());
+  if (pages) {
+    await Promise.all(
+      baseline.pages
+        .map(({ paths }) => paths[0])
+        .filter((path) => path.endsWith(".html"))
+        .map(checkAlias),
+    );
+  }
+  assert.deepEqual(errors, []);
+  console.log(`Browser suite passed (${pages ? "pages" : "main"}).`);
+} finally {
+  await browser.close();
+  await server.stop();
+}

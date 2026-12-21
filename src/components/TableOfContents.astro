@@ -1,0 +1,78 @@
+---
+import TableOfContents from "@astrojs/starlight/components/TableOfContents.astro";
+import AdSlot from "./AdSlot.astro";
+---
+
+<div class="hitokoto-toc">
+  <TableOfContents />
+</div>
+<AdSlot placement="sidebar" />
+
+<script>
+  declare global {
+    interface Window {
+      hitokotoTocMarkerInit?: boolean;
+    }
+  }
+
+  if (!window.hitokotoTocMarkerInit) {
+    window.hitokotoTocMarkerInit = true;
+    let observer: MutationObserver | undefined;
+    let resizeHandler: (() => void) | undefined;
+
+    const cleanup = () => {
+      observer?.disconnect();
+      observer = undefined;
+      if (resizeHandler) {
+        window.removeEventListener("resize", resizeHandler);
+        resizeHandler = undefined;
+      }
+    };
+
+    const mount = () => {
+      cleanup();
+      const toc = document.querySelector<HTMLElement>(".hitokoto-toc starlight-toc");
+      const list = toc?.querySelector<HTMLUListElement>("nav > ul");
+      if (!toc || !list) return;
+
+      let marker = list.querySelector<HTMLElement>(":scope > .toc-marker");
+      if (!marker) {
+        marker = document.createElement("span");
+        marker.className = "toc-marker";
+        marker.setAttribute("aria-hidden", "true");
+        list.prepend(marker);
+      }
+      toc.dataset.markerReady = "true";
+
+      const updateMarker = () => {
+        const active = list.querySelector<HTMLAnchorElement>('a[aria-current="true"]');
+        if (!active || !marker) {
+          if (marker) marker.style.opacity = "0";
+          return;
+        }
+        const listRect = list.getBoundingClientRect();
+        const activeRect = active.getBoundingClientRect();
+        const top = activeRect.top - listRect.top + 4;
+        const height = Math.max(14, activeRect.height - 8);
+        marker.style.top = `${top}px`;
+        marker.style.height = `${height}px`;
+        marker.style.opacity = "1";
+      };
+
+      observer = new MutationObserver(updateMarker);
+      observer.observe(list, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["aria-current"],
+      });
+
+      resizeHandler = updateMarker;
+      window.addEventListener("resize", resizeHandler, { passive: true });
+      requestAnimationFrame(updateMarker);
+    };
+
+    document.addEventListener("astro:before-swap", cleanup);
+    document.addEventListener("astro:page-load", mount);
+    if (document.readyState !== "loading") mount();
+  }
+</script>

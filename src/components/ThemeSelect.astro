@@ -1,0 +1,140 @@
+---
+import Select from "@astrojs/starlight/components/Select.astro";
+---
+
+<div class="theme-picker">
+  <Select
+    label="选择颜色主题"
+    width="6.25em"
+    icon="laptop"
+    options={[
+      { label: "浅色", value: "light", selected: false },
+      { label: "深色", value: "dark", selected: false },
+      { label: "自动", value: "auto", selected: true },
+    ]}
+  />
+</div>
+
+<script>
+  import type { TransitionBeforeSwapEvent } from "astro:transitions/client";
+
+  declare global {
+    interface Window {
+      hitokotoThemeInit?: boolean;
+    }
+  }
+
+  if (!window.hitokotoThemeInit) {
+    window.hitokotoThemeInit = true;
+    const systemLight = matchMedia("(prefers-color-scheme: light)");
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const key = "starlight-theme";
+
+    const readPreference = (): "light" | "dark" | "auto" => {
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === "light" || saved === "dark") return saved;
+      } catch {
+        // Storage may be unavailable in a restricted browsing context.
+      }
+      return "auto";
+    };
+
+    let preference: "light" | "dark" | "auto" = readPreference();
+
+    const resolveTheme = (pref = preference): "light" | "dark" => {
+      if (pref === "light" || pref === "dark") return pref;
+      return systemLight.matches ? "light" : "dark";
+    };
+
+    const syncSelects = () => {
+      document.querySelectorAll<HTMLSelectElement>(".theme-picker select").forEach((select) => {
+        select.value = preference;
+      });
+    };
+
+    const applyTheme = () => {
+      document.documentElement.dataset.theme = resolveTheme();
+      syncSelects();
+    };
+
+    applyTheme();
+    systemLight.addEventListener("change", applyTheme);
+
+    document.addEventListener("astro:before-swap", (event) => {
+      const swapEvent = event as TransitionBeforeSwapEvent;
+      swapEvent.newDocument.documentElement.dataset.theme = resolveTheme();
+    });
+
+    document.addEventListener("astro:page-load", () => {
+      preference = readPreference();
+      applyTheme();
+    });
+
+    document.addEventListener("change", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLSelectElement) || !target.closest(".theme-picker")) return;
+      const next = target.value;
+      preference = next === "light" || next === "dark" ? next : "auto";
+      try {
+        localStorage.setItem(key, preference === "auto" ? "" : preference);
+      } catch {
+        // Keep the selection for this session.
+      }
+
+      const root = document.documentElement;
+      const nextTheme = resolveTheme();
+      if (
+        !document.startViewTransition ||
+        reducedMotion.matches ||
+        root.dataset.theme === nextTheme
+      ) {
+        applyTheme();
+        return;
+      }
+
+      const rect = target.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const clipPath = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`];
+      const toDark = nextTheme === "dark";
+
+      root.dataset.themeTransitioning = toDark ? "to-dark" : "to-light";
+      const transition = document.startViewTransition(applyTheme);
+      transition.ready
+        .then(() => {
+          root.animate(
+            { clipPath: toDark ? clipPath.toReversed() : clipPath },
+            {
+              duration: 340,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: toDark ? "::view-transition-old(root)" : "::view-transition-new(root)",
+            },
+          );
+        })
+        .catch(applyTheme);
+      transition.finished.finally(() => {
+        delete root.dataset.themeTransitioning;
+      });
+    });
+  }
+</script>
+
+<style is:global>
+  :root[data-theme-transitioning]::view-transition-old(root),
+  :root[data-theme-transitioning]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  :root[data-theme-transitioning="to-light"]::view-transition-old(root),
+  :root[data-theme-transitioning="to-dark"]::view-transition-new(root) {
+    z-index: 1;
+  }
+
+  :root[data-theme-transitioning="to-light"]::view-transition-new(root),
+  :root[data-theme-transitioning="to-dark"]::view-transition-old(root) {
+    z-index: 9999;
+  }
+</style>

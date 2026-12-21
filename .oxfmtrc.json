@@ -1,0 +1,9 @@
+{
+  "overrides": [
+    {
+      "files": ["src/content/docs/**/*.md"],
+      "options": { "trailingComma": "none" }
+    }
+  ],
+  "ignorePatterns": [".astro", "dist"]
+}
