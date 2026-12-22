@@ -13,7 +13,10 @@ export async function checkContent($, page) {
     "docs/sentence/deploy/edge.md",
     "docs/sentence/config.md",
     "docs/bundle/index.md",
-    "docs/bundle/parser.md",
+    "docs/bundle/explorer.md",
+    "docs/bundle/parser/index.md",
+    "docs/bundle/parser/js.md",
+    "docs/bundle/parser/rust.md",
   ].includes(page.source);
   const resolvedSource =
     page.source === "docs/sentence/deploy.md" ? "docs/sentence/deploy/index.md" : page.source;
@@ -85,6 +88,7 @@ export function checkInventory(documents) {
   assert.equal(count(".hero .actions a"), 2, ".hero .actions a");
   assert.equal(count("article.card"), 3, "article.card");
   assert.equal(count("hitokoto-playground"), 1, "hitokoto-playground");
+  assert.equal(count("hitokoto-bundle-explorer"), 1, "hitokoto-bundle-explorer");
   assert.equal(count("aside.starlight-aside--danger"), 2, "aside.starlight-aside--danger");
   assert.equal(
     count(".expressive-code .ec-section details summary"),
@@ -120,6 +124,7 @@ export function checkInventory(documents) {
     "远端 CDN（推荐）",
     "本地目录（ESM）",
     "批量流式（batch）",
+    "浏览器（esm.run）",
     "CommonJS（require）",
     "异步本地目录（FsSource）",
     "异步远端 URL（HttpSource）",

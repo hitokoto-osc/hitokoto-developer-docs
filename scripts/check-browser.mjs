@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { preview } from "astro";
 import { chromium } from "playwright-core";
 import baseline from "../tests/fixtures/vitepress-pages.json" with { type: "json" };
@@ -29,7 +30,7 @@ const queries = [
   ["docker-compose", "sentence/deploy/docker/#使用-docker-compose-启动服务"],
   ["latest-alpine", "sentence/deploy/docker/#镜像标签说明"],
   ["protocol_version", "bundle/#清单文件versionjson"],
-  ["openBundle", "bundle/parser/#openbundlesource-options-参数与方法"],
+  ["openBundle", "bundle/parser/js/#openbundlesource-options-参数与方法"],
 ];
 
 async function checkSearch(page, [term, destination]) {
@@ -105,7 +106,10 @@ const extraRoutes = [
   "sentence/config/",
   "sentence/migration/",
   "bundle/",
+  "bundle/explorer/",
   "bundle/parser/",
+  "bundle/parser/js/",
+  "bundle/parser/rust/",
 ];
 
 async function checkCodeBlocksAndGroups(page) {
@@ -264,37 +268,60 @@ async function checkCodeBlocksAndGroups(page) {
       ).length,
   );
   assert.equal(visibleGroupHeaders, 0, "Code Group must not render nested frame headers");
-  // Verify unified Code Groups on /bundle/parser/
-  await page.goto(base + "bundle/parser/");
-  const bundleTabs = [
+  // Verify unified Code Groups on /bundle/parser/js/ and /bundle/parser/rust/
+  await page.goto(base + "bundle/parser/js/");
+  const bundleJsTabs = [
     "pnpm",
     "npm",
     "bun",
     "远端 CDN（推荐）",
     "本地目录（ESM）",
     "批量流式（batch）",
+    "浏览器（esm.run）",
     "CommonJS（require）",
-    "异步本地目录（FsSource）",
-    "异步远端 URL（HttpSource）",
-    "同步读取（SentenceIter）",
   ];
-  for (const label of bundleTabs) {
+  for (const label of bundleJsTabs) {
     const tab = page.locator("starlight-tabs").getByRole("tab", { name: label, exact: true });
     // oxlint-disable-next-line no-await-in-loop
     await tab.click();
     // oxlint-disable-next-line no-await-in-loop
     assert.equal(await tab.getAttribute("aria-selected"), "true");
   }
-  const visibleBundleGroupHeaders = await page.evaluate(
+  const visibleBundleJsGroupHeaders = await page.evaluate(
     () =>
       [...document.querySelectorAll("starlight-tabs .expressive-code .frame .header")].filter(
         (el) => getComputedStyle(el).display !== "none",
       ).length,
   );
   assert.equal(
-    visibleBundleGroupHeaders,
+    visibleBundleJsGroupHeaders,
     0,
-    "Bundle parser Code Groups must not render nested frame headers",
+    "Bundle JS parser Code Groups must not render nested frame headers",
+  );
+
+  await page.goto(base + "bundle/parser/rust/");
+  const bundleRustTabs = [
+    "异步本地目录（FsSource）",
+    "异步远端 URL（HttpSource）",
+    "同步读取（SentenceIter）",
+  ];
+  for (const label of bundleRustTabs) {
+    const tab = page.locator("starlight-tabs").getByRole("tab", { name: label, exact: true });
+    // oxlint-disable-next-line no-await-in-loop
+    await tab.click();
+    // oxlint-disable-next-line no-await-in-loop
+    assert.equal(await tab.getAttribute("aria-selected"), "true");
+  }
+  const visibleBundleRustGroupHeaders = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("starlight-tabs .expressive-code .frame .header")].filter(
+        (el) => getComputedStyle(el).display !== "none",
+      ).length,
+  );
+  assert.equal(
+    visibleBundleRustGroupHeaders,
+    0,
+    "Bundle Rust parser Code Groups must not render nested frame headers",
   );
   console.log(
     `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and all Code Groups.`,
@@ -431,7 +458,10 @@ async function checkSentencePlayground(page) {
       "sentence/config/",
       "sentence/migration/",
       "bundle/",
+      "bundle/explorer/",
       "bundle/parser/",
+      "bundle/parser/js/",
+      "bundle/parser/rust/",
     ]) {
       // oxlint-disable-next-line no-await-in-loop
       await pgPage.goto(base + r);
@@ -442,6 +472,305 @@ async function checkSentencePlayground(page) {
     console.log("Verified Shiki-highlighted weighted SentencePlayground and 390px sentence pages.");
   } finally {
     await pgPage.close();
+  }
+}
+
+function sha256Base64(text) {
+  return createHash("sha256").update(text, "utf8").digest("base64");
+}
+
+function fulfillJson(route, body) {
+  return route.fulfill({
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+    },
+    body,
+  });
+}
+
+async function checkBundleExplorer() {
+  const categoriesJson = JSON.stringify([
+    {
+      id: 1,
+      name: "动画",
+      desc: "Anime - 动画",
+      key: "a",
+      created_at: "2020-05-15T10:48:09Z",
+      updated_at: "2020-05-15T10:48:12Z",
+      path: "./sentences/a.json",
+    },
+    {
+      id: 2,
+      name: "漫画",
+      desc: "Comic - 漫画",
+      key: "b",
+      created_at: "2020-05-15T10:48:09Z",
+      updated_at: "2020-05-15T10:48:12Z",
+      path: "./sentences/b.json",
+    },
+  ]);
+
+  const sentencesAJson = JSON.stringify([
+    {
+      id: 1,
+      uuid: "9818ecda-9cbf-4f2a-9af8-8136ef39cfcd",
+      hitokoto: "与众不同的生活方式很累人呢，因为找不到借口。",
+      type: "a",
+      from: "幸运星",
+      from_who: null,
+      creator: "跳舞的果果",
+      creator_uid: 0,
+      reviewer: 0,
+      commit_from: "web",
+      created_at: "1468605909",
+      length: 22,
+    },
+    {
+      id: 2,
+      uuid: "4e71bc61-9f2e-49e1-a62f-d4b8ad9716c6",
+      hitokoto: "面对就好，去经历就好。",
+      type: "a",
+      from: "花伞菌",
+      from_who: "伞菌",
+      creator: "umbrella",
+      creator_uid: 1,
+      reviewer: 1,
+      commit_from: "web",
+      created_at: "1468605909",
+      length: 11,
+    },
+    {
+      id: 3,
+      uuid: "00000000-0000-4000-8000-000000000003",
+      hitokoto: "星光不问赶路人，时光不负有心人。",
+      type: "a",
+      from: "测试作品",
+      from_who: "测试作者",
+      creator: "tester",
+      creator_uid: 2,
+      reviewer: 1,
+      commit_from: "api",
+      created_at: "1700000000",
+      length: 16,
+    },
+  ]);
+
+  const sentencesBJson = JSON.stringify([
+    {
+      id: 10,
+      uuid: "00000000-0000-4000-8000-000000000010",
+      hitokoto: "被篡改摘要的测试句子。",
+      type: "b",
+      from: "测试漫画",
+      from_who: null,
+      creator: "tester",
+      creator_uid: 0,
+      reviewer: 0,
+      commit_from: "web",
+      created_at: "1700000000",
+      length: 11,
+    },
+  ]);
+
+  const versionJson = JSON.stringify({
+    protocol_version: "1.0.1",
+    bundle_version: "1.0.9999",
+    updated_at: 1797860078151,
+    categories: {
+      path: "./categories.json",
+      timestamp: 1597712000881,
+      sha256: sha256Base64(categoriesJson),
+      size: Buffer.byteLength(categoriesJson, "utf8"),
+    },
+    sentences: [
+      {
+        name: "动画",
+        key: "a",
+        path: "./sentences/a.json",
+        timestamp: 1797073534018,
+        sha256: sha256Base64(sentencesAJson),
+        size: Buffer.byteLength(sentencesAJson, "utf8"),
+      },
+      {
+        name: "漫画",
+        key: "b",
+        path: "./sentences/b.json",
+        timestamp: 1797073534018,
+        sha256: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        size: Buffer.byteLength(sentencesBJson, "utf8"),
+      },
+    ],
+  });
+
+  const unsupportedVersionJson = JSON.stringify({
+    protocol_version: "2.0.0",
+    bundle_version: "2.0.0",
+    updated_at: 1797860078151,
+    categories: { path: "./categories.json", timestamp: 1597712000881 },
+    sentences: [],
+  });
+
+  const bePage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  bePage.setDefaultTimeout(10000);
+  bePage.on("pageerror", (error) => errors.push(error.message));
+  await bePage.addInitScript(() => {
+    window.copiedPayloads = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedPayloads.push(text);
+        },
+      },
+    });
+  });
+
+  await bePage.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(base)) return route.continue();
+    if (url === "https://sentences-bundle.hitokoto.cn/version.json") {
+      return fulfillJson(route, versionJson);
+    }
+    if (
+      url === "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v1.0.9999/categories.json"
+    ) {
+      return fulfillJson(route, categoriesJson);
+    }
+    if (
+      url === "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v1.0.9999/sentences/a.json"
+    ) {
+      return fulfillJson(route, sentencesAJson);
+    }
+    if (
+      url === "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v1.0.9999/sentences/b.json"
+    ) {
+      return fulfillJson(route, sentencesBJson);
+    }
+    if (url === "https://example.invalid/v2/version.json") {
+      return fulfillJson(route, unsupportedVersionJson);
+    }
+    return route.abort("failed");
+  });
+
+  try {
+    // Navigate via ClientRouter from /bundle/ -> /bundle/explorer/
+    await bePage.goto(base + "bundle/");
+    await bePage.locator('nav.sidebar a[href$="bundle/explorer/"]').click();
+    await bePage.waitForURL(base + "bundle/explorer/");
+
+    const exp = bePage.locator("hitokoto-bundle-explorer");
+    await exp.waitFor({ state: "visible" });
+
+    // Wait for auto-loaded manifest v1.0.9999
+    await exp.locator('[data-role="manifest-strip"]').waitFor({ state: "visible" });
+    assert.match(await exp.locator('[data-role="manifest-pills"]').textContent(), /v1\.0\.9999/);
+    assert.match(await exp.locator('[data-role="manifest-pills"]').textContent(), /协议 1\.0\.1/);
+
+    // Click category 'a' -> verify EOF SHA-256 pass, list render, Shiki JSON highlight, search & copy
+    await exp.locator('button[data-cat-key="a"]').click();
+    await exp.locator('[data-role="verify-strip"][data-state="verified"]').waitFor();
+    assert.match(
+      await exp.locator('[data-role="verify-main"]').textContent(),
+      /EOF SHA-256 已验证/,
+    );
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 3);
+    await exp
+      .locator('[data-role="json-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
+
+    // Verify desktop left list pane stretches cleanly to match right detail pane height (no bottom gap)
+    const layoutMetrics = await bePage.evaluate(() => {
+      const listPane = document.querySelector(".be-list-pane")?.getBoundingClientRect();
+      const detailPane = document.querySelector(".be-detail-pane")?.getBoundingClientRect();
+      const list = document.querySelector('[data-role="sentence-list"]')?.getBoundingClientRect();
+      return {
+        paneDelta:
+          listPane && detailPane
+            ? Math.abs(listPane.height - detailPane.height)
+            : Number.POSITIVE_INFINITY,
+        listBottomGap:
+          listPane && list ? Math.abs(listPane.bottom - list.bottom) : Number.POSITIVE_INFINITY,
+      };
+    });
+    assert.ok(
+      layoutMetrics.paneDelta <= 2,
+      `Left/right pane height mismatch: ${layoutMetrics.paneDelta}`,
+    );
+    assert.ok(
+      layoutMetrics.listBottomGap <= 2,
+      `Left list bottom gap: ${layoutMetrics.listBottomGap}`,
+    );
+
+    // Keyword & length filter
+    await exp.locator('[data-field="search"]').fill("幸运星");
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 1);
+    await exp.locator('button[data-action="reset-filters"]').click();
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 3);
+
+    await exp.locator('[data-field="max-len"]').fill("15");
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 1);
+    assert.match(await exp.locator('[data-role="detail-quote"]').textContent(), /面对就好/);
+    await exp.locator('button[data-action="copy-json"]').click();
+    assert.match(await bePage.evaluate(() => window.copiedPayloads.at(-1)), /"id": 2/);
+    await exp.locator('button[data-action="reset-filters"]').click();
+
+    // Click category 'b' -> verify IntegrityMismatch discards provisional records
+    await exp.locator('button[data-cat-key="b"]').click();
+    await exp.locator('[data-role="verify-strip"][data-state="error"]').waitFor();
+    assert.equal(await exp.locator('[data-role="error-code"]').textContent(), "IntegrityMismatch");
+    assert.equal(await exp.locator('[data-role="workspace"]').isHidden(), true);
+
+    // Custom URL tab -> verify UnsupportedProtocol error code
+    await exp.locator('button[data-source-tab="custom"]').click();
+    await exp
+      .locator('[data-field="custom-index"]')
+      .fill("https://example.invalid/v2/version.json");
+    await exp.locator('button[data-action="load-custom"]').click();
+    await exp.locator('[data-role="error-panel"]').waitFor({ state: "visible" });
+    assert.equal(
+      await exp.locator('[data-role="error-code"]').textContent(),
+      "UnsupportedProtocol",
+    );
+
+    // Local file / directory tab -> verify offline CustomSource + File.stream() + EOF SHA-256
+    await exp.locator('button[data-source-tab="local"]').click();
+    await exp.locator('input[data-role="file-input"]').setInputFiles([
+      {
+        name: "version.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(versionJson, "utf8"),
+      },
+      {
+        name: "categories.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(categoriesJson, "utf8"),
+      },
+      {
+        name: "sentences/a.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(sentencesAJson, "utf8"),
+      },
+    ]);
+    await exp.locator('[data-role="manifest-strip"]').waitFor({ state: "visible" });
+    await exp.locator('button[data-cat-key="a"]').click();
+    await exp.locator('[data-role="verify-strip"][data-state="verified"]').waitFor();
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 3);
+
+    // 390px mobile zero-overflow check while loaded with real workspace content
+    await bePage.setViewportSize({ width: 390, height: 844 });
+    assert.equal(
+      await bePage.evaluate(() => document.documentElement.scrollWidth),
+      390,
+      "Horizontal overflow on 390px for loaded /bundle/explorer/",
+    );
+    console.log(
+      "Verified BundleExplorer (official, IntegrityMismatch, custom URL, local offline, 390px).",
+    );
+  } finally {
+    await bePage.close();
   }
 }
 
@@ -541,6 +870,7 @@ try {
   }
   await checkCodeBlocksAndGroups(page);
   await checkSentencePlayground(page);
+  await checkBundleExplorer();
   await checkSpaNavigationAndInteractions(page);
   await checkThemeAndMobile(page);
   await page.goto(base + "missing-page/");

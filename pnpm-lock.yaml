@@ -10,6 +10,10 @@ overrides:
 importers:
 
   .:
+    dependencies:
+      '@hitokoto/bundle-parser':
+        specifier: ^0.2.0
+        version: 0.2.0
     devDependencies:
       '@astrojs/check':
         specifier: 0.9.12
@@ -680,6 +684,10 @@ packages:
   '@fortawesome/free-brands-svg-icons@7.2.0':
     resolution: {integrity: sha512-VNG8xqOip1JuJcC3zsVsKRQ60oXG9+oYNDCosjoU/H9pgYmLTEwWw8pE0jhPz/JWdHeUuK6+NQ3qsM4gIbdbYQ==}
     engines: {node: '>=6'}
+
+  '@hitokoto/bundle-parser@0.2.0':
+    resolution: {integrity: sha512-zLMuQ+k+LeOw0nf+JsQ8WS/SgMriT4hr3+PgH8Thmf/ATV6OAMNxdsN4/oHW8ReHYK82u9BMhnN0H5PLytL9Cg==}
+    engines: {node: '>=24'}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3796,6 +3804,8 @@ snapshots:
   '@fortawesome/free-brands-svg-icons@7.2.0':
     dependencies:
       '@fortawesome/fontawesome-common-types': 7.2.0
+
+  '@hitokoto/bundle-parser@0.2.0': {}
 
   '@img/colour@1.1.0':
     optional: true

@@ -1,0 +1,199 @@
+---
+title: Rust
+description: 使用官方异步与 sans-I/O 流式解析器 hitokoto-bundle-parser（0.1.0）与 hitokoto-bundle-schema（1.0.0）在 Rust 工程中读取并校验一言语句包。
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import ParamField from "../../../../components/ParamField.astro";
+import ParamList from "../../../../components/ParamList.astro";
+
+[`hitokoto-bundle-parser`](https://crates.io/crates/hitokoto-bundle-parser)（配套协议类型 crate [`hitokoto-bundle-schema`](https://crates.io/crates/hitokoto-bundle-schema)）是 [`hitokoto-api`](https://github.com/hitokoto-osc/hitokoto-api) 服务端内部实际使用的流式解析器，按需提供异步本地文件（Tokio）、异步 HTTP（`reqwest` rustls + gzip）以及零异步依赖的同步 / sans-I/O 解码核心。
+
+- 集成前建议先阅读 **[解析器总览与安全契约](/bundle/parser/)**（含 EOF 暂定记录语义与稳定错误码全表）。
+- 需要在 Node.js、Bun 或浏览器中使用？请参阅 **[JavaScript / TypeScript 指南](/bundle/parser/js/)** 或直接打开 **[在线解析器](/bundle/explorer/)**。
+
+## 安装与依赖配置
+
+两个 crate 均已发布至 crates.io（需 Rust `1.100+` / `edition = "2024"`）。默认启用 `fs` 特性（异步本地目录）；如需远端 HTTP(S) 读取可附加 `http` 特性，若需直接引用协议类型（如 `VersionData`、`RecordPath`）可一并添加 `hitokoto-bundle-schema`：
+
+```shell frame="terminal"
+cargo add hitokoto-bundle-parser --features http
+cargo add hitokoto-bundle-schema
+```
+
+或在 `Cargo.toml` 中显式声明版本与所需特性：
+
+```toml title="Cargo.toml"
+[dependencies]
+hitokoto-bundle-parser = { version = "0.1.0", features = ["fs", "http"] }
+hitokoto-bundle-schema = "1.0.0"
+futures-util = "0.3"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+# 若仅需无 Tokio 运行时的同步 / sans-I/O 解码核心：
+# hitokoto-bundle-parser = { version = "0.1.0", default-features = false }
+```
+
+<ParamList title="Feature Flags">
+  <ParamField name="fs" type="feature" defaultValue="启用">
+    启用 `async` 与 `tokio`（`fs` + `io-util`），提供 `source::FsSource` 异步读取本地目录。
+  </ParamField>
+  <ParamField name="http" type="feature" optional>
+    启用 `async`、`reqwest`（`rustls` + `gzip` + `stream`）与 `url`，提供 `source::HttpSource` 与
+    `source::HttpOptions` 异步读取远端语句包。
+  </ParamField>
+  <ParamField name="async" type="feature" optional>
+    仅启用异步 `Bundle<S>`、`SentenceStream<B>` 与 `source::Source`
+    trait，便于接入自定义异步数据源（如对象存储或内存 Mock）。
+  </ParamField>
+  <ParamField name="default-features = false" type="sans-I/O">
+    关闭全部异步特性，仅保留同步流式迭代器 `SentenceIter<R>` 与增量解码器 `SentenceDecoder` /
+    `ElementDecoder<T>`，无需 Tokio 运行时。
+  </ParamField>
+</ParamList>
+
+## 代码示例
+
+<Tabs>
+
+<TabItem label="异步本地目录（FsSource）">
+
+```rust
+use futures_util::StreamExt as _;
+use hitokoto_bundle_parser::{Bundle, OpenOptions, source::FsSource};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bundle = Bundle::open(FsSource::new("./sentences-bundle"), OpenOptions::default()).await?;
+    println!("bundle version: {}", bundle.version().bundle_version);
+
+    let categories = bundle.categories().await?;
+    println!("loaded {} categories", categories.len());
+
+    let mut stream = bundle.sentences("a").await?;
+    let mut staged = Vec::new();
+    while let Some(sentence) = stream.next().await {
+        staged.push(sentence?);
+    }
+
+    // 确认流完整到达 EOF 并完成 SHA-256 / size 校验后再提交
+    let summary = stream.summary().expect("EOF summary available after full drain");
+    println!(
+        "verified {} sentences ({} bytes, sha256={})",
+        summary.count, summary.size, summary.sha256
+    );
+    Ok(())
+}
+```
+
+</TabItem>
+
+<TabItem label="异步远端 URL（HttpSource）">
+
+```rust
+use futures_util::StreamExt as _;
+use hitokoto_bundle_parser::{
+    Bundle, OpenOptions,
+    source::{HttpOptions, HttpSource},
+};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let index = "https://sentences-bundle.hitokoto.cn/version.json".parse()?;
+    let files_template = Some(
+        "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/".to_string(),
+    );
+
+    let source = HttpSource::try_new(index, files_template, HttpOptions::default())?;
+    let bundle = Bundle::open(source, OpenOptions::default()).await?;
+
+    let mut stream = bundle.sentences("d").await?;
+    let mut count = 0usize;
+    while let Some(sentence) = stream.next().await {
+        let _row = sentence?;
+        count += 1;
+    }
+    if let Some(summary) = stream.summary() {
+        println!(
+            "v{}: {count} sentences verified ({} bytes)",
+            bundle.version().bundle_version,
+            summary.size
+        );
+    }
+    Ok(())
+}
+```
+
+</TabItem>
+
+<TabItem label="同步读取（SentenceIter）">
+
+```rust
+use std::fs::File;
+use hitokoto_bundle_parser::{Expected, Limits, SentenceIter};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let file = File::open("./sentences-bundle/sentences/a.json")?;
+    let expected = Expected {
+        sha256: None,
+        size: None,
+    };
+
+    // 第 5 个参数传入分类键 Some("a".into()) 以开启逐条 type 一致性校验
+    let iter = SentenceIter::try_new(
+        file,
+        "./sentences/a.json",
+        Limits::default(),
+        expected,
+        Some("a".into()),
+    )?;
+
+    let mut staged = Vec::new();
+    for item in iter {
+        staged.push(item?);
+    }
+    println!("decoded {} sentences synchronously", staged.len());
+    Ok(())
+}
+```
+
+</TabItem>
+
+</Tabs>
+
+## 核心选项与类型参考
+
+<ParamList title="Limits & OpenOptions">
+  <ParamField name="Limits::chunk_size" type="usize" defaultValue="16384">
+    本地文件或同步流单次读取缓冲区大小（默认 16 KiB，不可为 `0`）。
+  </ParamField>
+  <ParamField name="Limits::max_element_bytes" type="usize" defaultValue="65536">
+    单条句子 JSON 对象的字节上限（默认 64 KiB），超出返回 `ParseError::ElementTooLarge`。
+  </ParamField>
+  <ParamField name="Limits::max_index_bytes" type="usize" defaultValue="1048576">
+    `version.json` 与 `categories.json` 的字节上限（默认 1 MiB），超出返回 `ParseError::IndexTooLarge`。
+  </ParamField>
+  <ParamField name="HttpOptions::connect_timeout" type="Duration" defaultValue="10s">
+    `HttpSource` 建立 TCP/TLS 连接的超时时间。
+  </ParamField>
+  <ParamField name="HttpOptions::read_timeout" type="Duration" defaultValue="30s">
+    `HttpSource` 读取响应数据的空闲超时时间；客户端固定使用 `rustls` + `gzip` 且最多跟随 10 次合法跳转。
+  </ParamField>
+  <ParamField name="Expected" type="struct">
+    包含 `sha256: Option<String>` 与 `size: Option<u64>`，可传入
+    `categories_with_expected`、`sentences_with_expected` 或 `SentenceIter::try_new` 补充校验基线。
+  </ParamField>
+  <ParamField name="DecodedSummary" type="struct">
+    流成功读至 EOF 后由 `SentenceStream::summary()` 返回，包含实际计算得到的 `sha256: String`、`size: u64` 与解码条数 `count: u64`。
+  </ParamField>
+</ParamList>
+
+> 如需对接对象存储、数据库快照或自定义代理层，只需为自己的类型实现 `hitokoto_bundle_parser::source::Source` trait（根据 `Location::Index` 与 `Location::Record { path, bundle_version }` 返回 `Stream<Item = Result<Bytes, ParseError>> + Unpin`），即可直接复用 `Bundle::open` 的全部校验逻辑。
+
+## 错误处理（`ParseError`）
+
+`ParseError` 为 `#[non_exhaustive]` 枚举，业务控制流请使用 `match` 匹配具体变体并保留兜底分支（完整错误码与排查指南请参阅 **[稳定错误码对照](/bundle/parser/#稳定错误码对照)**）：
+
+- 完整性失败：`ParseError::IntegrityMismatch { .. }`、`ParseError::SizeMismatch { .. }` —— 必须丢弃本轮已读取的暂定记录，保留上一份已提交快照。
+- 分帧语法错误：`ParseError::Frame { kind: FrameErrorKind, .. }` —— 统一归类 BOM、尾随逗号、非法数组结构等流式分帧异常。
+- 网络状态异常：`ParseError::HttpStatus { status, .. }` —— 提供远端返回的非 `200` HTTP 状态码。

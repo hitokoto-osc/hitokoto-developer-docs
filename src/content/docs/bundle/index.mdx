@@ -24,7 +24,7 @@ export const bundleCategories = [
 
 **一言语句包（[`hitokoto-osc/sentences-bundle`](https://github.com/hitokoto-osc/sentences-bundle)）** 是一言开源社区官方公开打包的语句数据集，由 [`sentence-generator`](https://github.com/hitokoto-osc/sentence-generator) 定期从 `hitokoto.cn` 审核通过的句库自动导出并按语义化版本发布 Git Tag。
 
-无论是自托管 [语句接口](/sentence/deploy/)、在边缘函数/客户端做离线检索，还是进行文本研究，均推荐直接消费语句包而非高频抓取线上公共接口；如需在 Node.js、Bun 或 Rust 中低内存流式读取并自动校验语句包，请直接查阅下一节 **[解析器使用指南](/bundle/parser/)**。
+无论是自托管 [语句接口](/sentence/deploy/)、在边缘函数/客户端做离线检索，还是进行文本研究，均推荐直接消费语句包而非高频抓取线上公共接口；如需在 Node.js、Bun、浏览器或 Rust 中低内存流式读取并自动校验语句包，请查阅 **[解析器使用指南](/bundle/parser/)**，或直接前往 **[在线解析器](/bundle/explorer/)** 在浏览器中实时浏览、筛选与校验语句包。
 
 ## 分发镜像与引入方式
 
@@ -240,7 +240,7 @@ sentences-bundle/
 3. **相对路径防穿越**：清单中的 `path`（去除可选前缀 `./` 后）必须为合法相对路径，严禁以 `/` 开头、包含 `..`、`.`、空段、反斜杠 `\`、冒号 `:` 或 NUL 字节，防止目录穿越或重定向至仓库外路径。
 4. **内容级一致性**：分类文件内的每条句子 `type` 均应与所属 `SentenceRecord.key` 匹配；文件不得包含 UTF-8 BOM、尾随逗号或数组闭合后的多余数据。
 
-> 如果您不想手写流式 JSON 分帧、路径清洗与 SHA-256 校验逻辑，请直接使用官方维护的 **[Bundle Parser（TypeScript / Rust）](/bundle/parser/)**。
+> 如果您不想手写流式 JSON 分帧、路径清洗与 SHA-256 校验逻辑，请直接使用官方维护的 **[Bundle Parser（TypeScript / Rust）](/bundle/parser/)**；想先零配置体验在线流式解码与 EOF 校验效果，可直接打开 **[在线解析器](/bundle/explorer/)**。
 
 ## 开源许可与使用须知（AGPL-3.0）
 
