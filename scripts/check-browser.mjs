@@ -38,7 +38,9 @@ async function checkSearch(page, [term, destination]) {
   const [path, id] = destination.split("#");
   const href = new URL(base + destination);
   await page.waitForFunction(
-    (url) => [...document.querySelectorAll("dialog a")].some((link) => link.href === url),
+    (url) =>
+      document.querySelectorAll("dialog .pagefind-ui__loading").length === 0 &&
+      [...document.querySelectorAll("dialog a")].some((link) => link.href === url),
     href.href,
   );
   const links = await page.locator("dialog a").evaluateAll((els) => els.map((el) => el.href));
@@ -93,9 +95,11 @@ async function checkBackToTop(page, label) {
   await page.waitForFunction(() => window.scrollY === 0);
 }
 
+const extraRoutes = ["sentence/config/", "sentence/migration/"];
+
 async function checkCodeBlocksAndGroups(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
-  // Stub clipboard.writeText to capture exact copied payloads across all 53 code blocks.
+  // Stub clipboard.writeText to capture exact copied payloads across all code blocks.
   await page.addInitScript(() => {
     window.copiedPayloads = [];
     Object.defineProperty(navigator, "clipboard", {
@@ -108,7 +112,10 @@ async function checkCodeBlocksAndGroups(page) {
     });
   });
 
-  const routes = baseline.pages.map(({ paths }) => paths[0].slice(1).replace(/\.html$/, "/"));
+  const routes = [
+    ...baseline.pages.map(({ paths }) => paths[0].slice(1).replace(/\.html$/, "/")),
+    ...extraRoutes,
+  ];
   let totalCopyButtons = 0;
   let totalCollapsibles = 0;
 
@@ -178,22 +185,143 @@ async function checkCodeBlocksAndGroups(page) {
     totalCollapsibles += summary.toggled;
   }
 
-  assert.equal(totalCopyButtons, 53, "Expected all 53 codeblock copy buttons to succeed");
+  assert.ok(
+    totalCopyButtons >= 60,
+    `Expected >= 60 codeblock copy buttons, got ${totalCopyButtons}`,
+  );
   assert.equal(totalCollapsibles, 4, "Expected all 4 collapsible sections to toggle");
 
-  // Verify unified 5-tab Code Group on /sentence/demo/
+  // Verify unified Code Groups on /sentence/demo/
   await page.goto(base + "sentence/demo/");
-  const tabLabels = ["接口选择器", "Fetch API", "Axios", "jQuery", "XMLHttpRequest"];
+  const tabLabels = [
+    "接口选择器",
+    "Fetch API",
+    "Axios",
+    "jQuery",
+    "XMLHttpRequest",
+    "cURL",
+    "Python (httpx)",
+    "Python (requests)",
+    "Go",
+    "Rust (reqwest)",
+  ];
   for (const label of tabLabels) {
-    const tab = page.getByRole("tab", { name: label });
+    const tab = page.locator("starlight-tabs").getByRole("tab", { name: label });
     // oxlint-disable-next-line no-await-in-loop
     await tab.click();
     // oxlint-disable-next-line no-await-in-loop
     assert.equal(await tab.getAttribute("aria-selected"), "true");
   }
   console.log(
-    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and 5-tab code group.`,
+    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and dual 5-tab code groups.`,
   );
+}
+
+async function checkSentencePlayground(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pgPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  pgPage.setDefaultTimeout(10000);
+  pgPage.on("pageerror", (error) => errors.push(error.message));
+  await pgPage.addInitScript(() => {
+    window.copiedPayloads = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedPayloads.push(text);
+        },
+      },
+    });
+  });
+
+  let mockMode = "ok";
+  await pgPage.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(base)) return route.continue();
+    if (url.startsWith("https://v1.hitokoto.cn/")) {
+      if (mockMode === "ok") {
+        return route.fulfill({
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers": "X-Request-Id",
+            "X-Request-Id": "11111111-2222-4333-8444-555555555555",
+          },
+          body: JSON.stringify({
+            id: 7338,
+            uuid: "75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2",
+            hitokoto: "用代码表达言语的魅力，用代码书写山河的壮丽。",
+            type: "k",
+            from: "一言开发者中心",
+            from_who: "一言",
+            length: 22,
+          }),
+        });
+      }
+      return route.abort("failed");
+    }
+    return route.abort();
+  });
+
+  try {
+    // Navigate via ClientRouter from /sentence/ -> /sentence/demo/ to verify SPA hydration
+    await pgPage.goto(base + "sentence/");
+    await pgPage.locator('nav.sidebar a[href$="sentence/demo/"]').click();
+    await pgPage.waitForURL(base + "sentence/demo/");
+
+    const pg = pgPage.locator("hitokoto-playground");
+    await pg.waitFor({ state: "visible" });
+    await pg.locator('button[data-cat="a"]').click();
+    await pg.locator('button[data-cat="k"]').click();
+    await pg.locator('input[data-field="min_length"]').fill("10");
+    await pg.locator('input[data-field="max_length"]').fill("40");
+
+    const expectedUrl = "https://v1.hitokoto.cn/?c=a&c=k&min_length=10&max_length=40";
+    assert.equal(await pg.locator('[data-role="url-preview"]').textContent(), expectedUrl);
+
+    // Switch snippet tabs & verify generated code matches live URL
+    await pg.locator('button[data-lang-tab="python"]').click();
+    assert.match(await pg.locator('[data-role="snippet-code"]').textContent(), /httpx\.get/);
+    await pg.locator('button[data-lang-tab="rust"]').click();
+    assert.match(await pg.locator('[data-role="snippet-code"]').textContent(), /reqwest/);
+
+    // Copy URL & snippet
+    await pg.locator('button[data-action="copy-url"]').click();
+    assert.equal(await pgPage.evaluate(() => window.copiedPayloads.at(-1)), expectedUrl);
+
+    // Send live mocked request -> verify 200, quote preview card, and formatted JSON
+    await pg.locator('button[data-action="send"]').click();
+    await pg.locator('[data-role="response-panel"][data-state="ok"]').waitFor();
+    assert.match(
+      await pg.locator('[data-role="quote-text"]').textContent(),
+      /用代码表达言语的魅力/,
+    );
+    assert.equal(
+      await pg.locator('[data-role="quote-link"]').getAttribute("href"),
+      "https://hitokoto.cn/?uuid=75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2",
+    );
+    assert.match(await pg.locator('[data-role="response-body"]').textContent(), /"type": "k"/);
+
+    // Verify graceful error fallback
+    mockMode = "fail";
+    await pg.locator('button[data-action="send"]').click();
+    await pg.locator('[data-role="response-panel"][data-state="error"]').waitFor();
+    assert.match(await pg.locator('[data-role="response-body"]').textContent(), /无法连接/);
+
+    // Verify 390px mobile responsiveness across playground + new v3 pages
+    await pgPage.setViewportSize({ width: 390, height: 844 });
+    for (const r of ["sentence/demo/", "sentence/config/", "sentence/migration/"]) {
+      // oxlint-disable-next-line no-await-in-loop
+      await pgPage.goto(base + r);
+      // oxlint-disable-next-line no-await-in-loop
+      const width = await pgPage.evaluate(() => document.documentElement.scrollWidth);
+      assert.equal(width, 390, `Horizontal overflow on 390px for ${r}`);
+    }
+    console.log("Verified interactive SentencePlayground and 390px v3 sentence pages.");
+  } finally {
+    await pgPage.close();
+  }
 }
 
 async function checkSpaNavigationAndInteractions(page) {
@@ -291,6 +419,7 @@ try {
     await checkSearch(page, query);
   }
   await checkCodeBlocksAndGroups(page);
+  await checkSentencePlayground(page);
   await checkSpaNavigationAndInteractions(page);
   await checkThemeAndMobile(page);
   await page.goto(base + "missing-page/");

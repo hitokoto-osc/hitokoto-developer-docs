@@ -1,207 +1,358 @@
 ---
 title: 部署实例
-description: 了解语句接口的 Node.js 部署、Docker 部署和 YAML 配置。
+description: 使用 Docker / Docker Compose、预编译二进制、源码构建或 Cloudflare Workers 边缘代理部署 Hitokoto API v3.0 (Rust) 语句服务。
 ---
 
-> 自 `v1.5.0` 您可以部署您自己的实例，这个方案十分适合访问量大，站点私密性高的需求。\
-> **请注意：** 实例中存在 **遥测**服务，将会收集实例的性能、错误、状态状况方面的数据，您可以自由选择关闭遥测功能。
+Hitokoto API **v3.0（Rust 重写版，v1 协议）** 是单进程原生服务：启动时自动拉取并校验句库快照、在内存中构建不可变索引，并使用嵌入式 `redb` 在本地持久化请求统计，**无需外部 Redis**，即可轻松应对高并发与离线重启场景。
 
-## 传统方式部署
+:::note[版本与兼容提示]
 
-### 安装依赖
+- 当前 Rust v3 处于预览阶段，二进制与 crate 暂报 `2.0.0`，Docker 镜像标签为 `hitokoto/api:alpha`（Debian 13）与 `hitokoto/api:alpha-alpine`（Alpine 3.23）。
+- 若需从旧版 **Node.js v2** 迁移（或需查看旧版 Node.js 源码），请阅读 [v2 → v3 迁移与运维](/sentence/migration/) 或前往 [hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。
+- 所有配置字段与环境变量详见 [配置详解](/sentence/config/)。
 
-首先您得确保您的环境中存在 `Redis`，`Node.js`，`yarn`。由于网上方法众多，这里不再赘述。
-如果您是小白，不是很明白怎么安装环境，可以参考我之前写的 NodeBB 安装文档中 **配置环境** 的部分：<https://docs.nodebb-cn.org>
+:::
 
-**请确认：您的 yarn 版本是否大于或等于 1.22.4，如果不是——请更新。否则，项目将无法正确安装启动。**
+## <span id="使用-docker-运行"></span>使用 Docker 运行（推荐）
+
+官方为 Linux `amd64` 与 `arm64` 同时提供两个镜像变体，均内置非 root 用户（`UID/GID 10001`）、数据目录 `/data`、`EXPOSE 8000`、`STOPSIGNAL SIGTERM` 以及 `curl` 健康检查工具：
+
+| 镜像标签                    | 基础系统                  | 二进制链接    | 适用场景                     |
+| --------------------------- | ------------------------- | ------------- | ---------------------------- |
+| `hitokoto/api:alpha`        | Debian 13 (`trixie-slim`) | GNU (`glibc`) | 通用默认推荐，系统生态完善   |
+| `hitokoto/api:alpha-alpine` | Alpine 3.23               | 静态 `musl`   | 追求极致镜像体积与轻量化部署 |
+
+### 单容器快速启动
+
+首次启动会自动从远端镜像下载并校验语句库，请务必挂载持久化命名卷（或将宿主机目录授权给 `10001:10001`）：
+
+```bash frame="terminal"
+docker run -d --name hitokoto \
+  -p 127.0.0.1:8000:8000 \
+  -v hitokoto-data:/data \
+  --read-only \
+  --restart unless-stopped \
+  hitokoto/api:alpha
+```
+
+- 每个运行中的实例必须独占一个 `/data` 卷（`redb` 与句库同步均持有目录独占写锁）。
+- 容器内默认监听全网卡 `8000` 端口；通过 `-p 127.0.0.1:8000:8000` 限制仅本机访问，再由前置反向代理（Nginx / Caddy）对外暴露 HTTPS。
+- 切换 Debian / Alpine 变体时，先执行 `docker stop hitokoto` 等待 `SIGTERM` 优雅退出，再复用同一 `/data` 卷启动新变体。
+- 离线部署可将本地句库目录只读挂载至容器内独立路径（如 `/srv/sentences:ro`），并传入 `-e HITOKOTO_SENTENCES__LOCAL_DIR=/srv/sentences`。
+
+验证容器是否就绪：
+
+```bash frame="terminal"
+curl -fsS 'http://127.0.0.1:8000/ping'
+curl -fsS 'http://127.0.0.1:8000/?c=k&encode=text'
+curl -fsS 'http://127.0.0.1:8000/status?coverage=1'
+```
+
+### 使用 Docker Compose 启动服务
+
+以下 `compose.yaml` 展示了生产推荐配置（包含非 root 只读根文件系统、`HITOKOTO_*` 环境变量、`/ping` 健康检查与持久化卷）：
+
+```yaml frame="code" title="compose.yaml"
+services:
+  hitokoto-api:
+    image: hitokoto/api:alpha
+    container_name: hitokoto-api
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      HITOKOTO_API_NAME: "sh-01"
+      HITOKOTO_JSON_LOGGING: "true"
+      HITOKOTO_SENTENCES__INTEGRITY: "required"
+      HITOKOTO_SENTENCES__SYNC_CRON: "1 */30 * * * *"
+      HITOKOTO_REQUESTS__HOSTS: '["v1.hitokoto.cn","api.example.com"]'
+      # 如需离线部署，取消下一行注释并挂载对应本地句库只读目录：
+      # HITOKOTO_SENTENCES__LOCAL_DIR: "/srv/sentences"
+    volumes:
+      - hitokoto-data:/data
+      # - ./sentences-bundle:/srv/sentences:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  hitokoto-data:
+```
+
+启动并查看日志：
+
+```bash frame="terminal"
+docker compose up -d
+docker compose logs -f hitokoto-api
+```
+
+## <span id="传统方式部署"></span>预编译二进制与源码部署
+
+若不想使用容器，可直接运行官方预编译原生二进制文件或从源码编译，全程无需 Node.js、Yarn 或 Redis。
+
+### <span id="安装依赖"></span>获取预编译二进制或准备 Rust 环境
+
+官方预览构建在 [GitHub Releases](https://github.com/hitokoto-osc/hitokoto-api/releases) 提供以下五个原生平台产物，并附带 `SHA256SUMS`、`config.schema.json` 与 `config.example.yml`：
+
+| 平台                | 文件名                         |
+| ------------------- | ------------------------------ |
+| Linux x86_64        | `hitokoto-api-linux-x64`       |
+| Linux ARM64         | `hitokoto-api-linux-arm64`     |
+| macOS Intel         | `hitokoto-api-darwin-x64`      |
+| macOS Apple Silicon | `hitokoto-api-darwin-arm64`    |
+| Windows x86_64      | `hitokoto-api-windows-x64.exe` |
+
+下载后建议先校验摘要并赋予可执行权限（Unix）：
+
+```bash frame="terminal"
+sha256sum --check SHA256SUMS --ignore-missing
+chmod +x hitokoto-api-linux-x64
+```
+
+若希望自行从源码构建，请先安装 [rustup](https://rustup.rs/)（仓库内已锁定 Rust 工具链与 `Cargo.lock`）。
 
 ### 克隆项目
 
-在你想要的位置克隆本项目。国内用户也可以将仓库地址替换为 <https://gitee.com/hitokoto-osc/hitokoto-api.git>。
-
 ```bash frame="terminal"
 git clone https://github.com/hitokoto-osc/hitokoto-api.git
+cd hitokoto-api
 ```
 
-### 安装包
-
-Node.js 程序通常需要大量通过包管理安装的包来运行。本程序也不例外，因此，您需要像这样安装包：
-
-> **请注意：** 本项目要求 `Node.js` 版本至少为 14。自 `v1.6.0` 起，项目要求使用 Yarn Berry 管理包依赖。
-
-以下命令安装开发和生产依赖。如果您熟悉本程序，也可以只安装生产依赖进行部署。
+### <span id="安装包"></span>编译发布版本
 
 ```bash frame="terminal"
-yarn
+cargo build --release --locked
 ```
+
+编译产物位于 `target/release/hitokoto-api`（Windows 为 `target\release\hitokoto-api.exe`）。
 
 ### 启动程序
 
-先用开发模式启动。程序会自动生成默认配置文件，详情见[配置文件](#配置文件)。
+Linux / macOS（绑定本机回环地址，使用独立数据目录）：
 
 ```bash frame="terminal"
-yarn start -D
+HITOKOTO_DATA_DIR="/var/lib/hitokoto" \
+HITOKOTO_SERVER__HOSTS="127.0.0.1" \
+./target/release/hitokoto-api
 ```
 
-你会看到屏幕在刷刷刷得刷日记，当你看到类似这样一条时，意味着程序能成功运行：`info: [core] Web Server is started, listening on port: 8000`
+Windows（PowerShell）：
 
-如果程序运行过程中发生了错误，请检查一下哪儿没搞好（例如：没启动 redis，Node.js 版本过低）。如果自己搞不定的话，可以加入我们的开发者群讨论一下。如果您确信是程序的问题的话，请尝试更新程序。如果已经最新，欢迎向我们提交 issues。
+```powershell
+$env:HITOKOTO_DATA_DIR = "$PWD\data"
+$env:HITOKOTO_SERVER__HOSTS = "127.0.0.1"
+.\target\release\hitokoto-api.exe
+```
 
-### 持久化进程
-
-为了使我们的程序能长时间稳定运行，我们通常需要一个进程管理工具来管理进程。本例用的是 `pm2`。有关 `pm2` 的介绍网上有很多，这里就不赘述，只简单讲讲怎么使用（运用于本接口）
-
-项目默认使用 Yarn v2。为避免干扰，这里用 npm 全局安装 `pm2`。
+如需离线体验，可直接指定仓库自带的示例配置（指向 `tests/fixtures/bundle/v1.0.1`）：
 
 ```bash frame="terminal"
-npm i -g pm2
+cargo run --release --locked -- -c crates/hitokoto-api/config.example.yml
 ```
 
-配置 `pm2` 自启动
+终端输出 `HTTP ready`（交互式终端还会展示启动状态卡片，可通过 `HITOKOTO_BANNER` 控制）即表示服务就绪。
+
+### <span id="持久化进程"></span>持久化进程与反向代理
+
+#### Linux `systemd` 守护单元
+
+创建系统用户并授权数据目录：
 
 ```bash frame="terminal"
-pm2 startup
+sudo useradd --system --home-dir /var/lib/hitokoto --shell /usr/sbin/nologin hitokoto
+sudo install -d -o hitokoto -g hitokoto -m 0750 /var/lib/hitokoto
+sudo install -m 0755 hitokoto-api-linux-x64 /usr/local/bin/hitokoto-api
 ```
 
-由于项目已经提供了配置文件，所以直接使用配置文件启动语句接口服务
+写入 `/etc/systemd/system/hitokoto-api.service`：
+
+```ini title="/etc/systemd/system/hitokoto-api.service"
+[Unit]
+Description=Hitokoto API v3 (Rust)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hitokoto
+Group=hitokoto
+Environment=HITOKOTO_DATA_DIR=/var/lib/hitokoto
+Environment=HITOKOTO_SERVER__HOSTS=127.0.0.1
+Environment=HITOKOTO_SERVER__PORT=8000
+Environment=HITOKOTO_BANNER=off
+Environment=HITOKOTO_JSON_LOGGING=true
+ExecStart=/usr/local/bin/hitokoto-api
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hitokoto
+
+[Install]
+WantedBy=multi-user.target
+```
+
+启用并启动服务：
 
 ```bash frame="terminal"
-pm2 start ecosystem.config.js --env production
+sudo systemctl daemon-reload
+sudo systemctl enable --now hitokoto-api
+sudo systemctl status hitokoto-api
 ```
 
-保存持久化列表
+#### 反向代理示例（Nginx / Caddy）
 
-```bash frame="terminal"
-pm2 save
+若希望 `/status` 按域名分别统计（配合 `requests.hosts`），请确保反向代理正确透传 `Host` 请求头：
+
+```nginx title="/etc/nginx/conf.d/hitokoto.conf"
+server {
+    listen 443 ssl http2;
+    server_name api.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
 ```
 
-## 使用 Docker 运行
+## Cloudflare Workers 与边缘接入模式
 
-Docker 是目前非常流行的容器管理工具，能很方便，简单得操作实例。Docker 的相关玩法我们就不展开了，我们就介绍最方便的用法。如果您是小白的话，不妨试试这个方法。
+:::note[为什么 Hitokoto API v3 不直接运行在 JS Worker 中？]
 
-在开始之前，我们需要在环境中安装好 Redis。如果不会的话，请看上节的那个地址的教程或者网上搜一下。
+`hitokoto-api` v3 是基于 Tokio + Axum 的原生 Rust 常驻服务，运行时依赖本地文件系统独占锁、嵌入式 `redb` 持久化存储、后台定时同步任务与跨请求共享内存索引。因此**官方并未提供、也无法将 v3 完整服务端直接编译为无状态 Cloudflare Worker 运行**。
 
-将 `/path/to/your/data/dir` 替换为本机持久化数据目录的绝对路径。
+:::
 
-```bash frame="terminal"
-sudo docker run \
-  -v /path/to/your/data/dir:/usr/src/app/data \
-  --network host \
-  hitokoto/api:latest
+如果您希望借助 Cloudflare Workers 获得全球边缘加速、自定义域名、短时缓存或统一 CORS / 故障兜底能力，推荐以下两种务实模式：
+
+### 模式 A：Worker 作为边缘反代与缓存层（推荐）
+
+将 Worker 部署在客户端与您的自托管 v3 实例（或官方节点）之间：按查询参数做短 TTL 边缘缓存、统一错误兜底，并在上游短暂不可达时返回预设后备句子，大幅降低源站压力。
+
+```toml title="wrangler.toml"
+name = "hitokoto-edge-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+UPSTREAM_ORIGIN = "https://api.example.com"
+CACHE_TTL_SECONDS = "3"
 ```
 
-嗯，启动完毕。是不是很简单呢？
+```ts title="src/index.ts"
+interface Env {
+  UPSTREAM_ORIGIN: string;
+  CACHE_TTL_SECONDS?: string;
+}
 
-下面使用默认的 bridge 网络，也可替换为自建网桥。挂载目录与上例相同，端口映射左侧是宿主机端口，可按需调整。
+const FALLBACK_SENTENCE = {
+  id: 7338,
+  uuid: "75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2",
+  hitokoto: "用代码表达言语的魅力，用代码书写山河的壮丽。",
+  type: "f",
+  from: "一言开发者中心",
+  from_who: "一言",
+  creator: "DreamOne",
+  creator_uid: 9209,
+  reviewer: 4756,
+  commit_from: "web",
+  created_at: "1621833280",
+  length: 22
+};
 
-```bash frame="terminal"
-sudo docker run \
-  -v /path/to/your/data/dir:/usr/src/app/data \
-  --network bridge \
-  -p 8000:8000 \
-  hitokoto/api:latest
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+          "Access-Control-Allow-Headers": "*"
+        }
+      });
+    }
+
+    const incoming = new URL(request.url);
+    const upstreamUrl = new URL(incoming.pathname + incoming.search, env.UPSTREAM_ORIGIN);
+    const ttl = Math.max(0, Number.parseInt(env.CACHE_TTL_SECONDS ?? "3", 10) || 0);
+
+    const cache = caches.default;
+    const cacheKey = new Request(upstreamUrl.toString(), { method: "GET" });
+    if (request.method === "GET" && ttl > 0 && incoming.pathname === "/") {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    }
+
+    try {
+      const upstreamRes = await fetch(upstreamUrl.toString(), {
+        method: request.method,
+        headers: { Accept: request.headers.get("Accept") ?? "*/*" },
+        signal: AbortSignal.timeout(4000)
+      });
+      const headers = new Headers(upstreamRes.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      if (ttl > 0 && incoming.pathname === "/" && upstreamRes.ok) {
+        headers.set("Cache-Control", `public, max-age=${ttl}`);
+      }
+      const response = new Response(upstreamRes.body, {
+        status: upstreamRes.status,
+        headers
+      });
+      if (request.method === "GET" && ttl > 0 && incoming.pathname === "/" && upstreamRes.ok) {
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      }
+      return response;
+    } catch {
+      return new Response(JSON.stringify(FALLBACK_SENTENCE), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
+          "X-Hitokoto-Fallback": "edge"
+        }
+      });
+    }
+  }
+};
 ```
 
-其他启动方式你可以自己摸索一下。
+> 若上游指向公共服务 `https://v1.hitokoto.cn`，请合理设置边缘缓存 TTL 并遵守公共接口频率约束；大流量站点请务必将 `UPSTREAM_ORIGIN` 指向您自己部署的 v3 实例。
 
-### 使用 docker-compose 启动服务
+### 模式 B：纯边缘无状态场景的权衡
 
-项目也提供了 `docker-compose` 文件（在仓库中），为了节约您的时间，您也可以使用一下这份配置：
+若完全不希望维护源站服务器，可利用定时任务（如 GitHub Actions）拉取公开的 [sentences-bundle](https://sentences-bundle.hitokoto.cn) JSON 文件并写入 Cloudflare KV / R2 或直接打包进 Worker，由 Worker 按分类与长度在内存中抽取返回。但该方式需自行权衡以下差异：
 
-```yaml frame="code" title="docker-compose.yml"
-version: "3"
-networks:
-  hitokoto_api:
-    driver: bridge
+- 不具备 v3 原生的 `/status` 秒级滑窗统计与 `redb` 持久化。
+- 若需支持 `charset=gbk`、`encode=js`、`callback` 与完整边界兼容行为，需在 Worker 中额外自行实现。
 
-services:
-  hitokoto_api:
-    networks:
-      - hitokoto_api
-    image: hitokoto/api:release
-    container_name: hitokoto_api
-    hostname: hitokoto_api
-    environment:
-      NODE_ENV: production
-      # 服务配置
-      url: https://v1.hitokoto.cn # 请修改为您想要部署的域名
-      api_name: sh-01-X23Hwoc # 改一个好听的标识吧
-      requests.hosts: "['v1.hitokoto.cn']" # 改成你想统计的主机名列表
-      redis.host: redis # Redis 连接地址，如果您使用本文件提供的 Redis 的话您无需修改此项
-      redis.port: 6379 # Redis 连接端口
-      # redis.password:
-      # redis.database: 0
-    ports:
-      - 8000:8000
-    links:
-      - redis
-    restart: unless-stopped
-    volumes:
-      - ./etc/api:/usr/src/app/data
+## <span id="配置文件"></span>配置文件速览
 
-  redis:
-    networks:
-      - hitokoto_api
-    image: redis
-    restart: unless-stopped
-    container_name: redis
-    hostname: redis
-    volumes:
-      - ./etc/redis.conf:/etc/redis/redis.conf # 一定要记得把 redis.conf 先放在这个位置哦
-      - ./data/redis:/data
-    command: redis-server /etc/redis/redis.conf
-    # ports:
-    #  - 6379:6379 # 如果有必要请取消注释本行
-```
+服务默认读取 `$HITOKOTO_DATA_DIR/config.yml`（可使用 `-c <path>` 指定），支持在首行声明 JSON Schema 获取编辑器自动补全与类型校验：
 
-然后我们只需要新建个目录，比如说 `hitokoto_api`:
-
-```bash frame="terminal"
-mkdir hitokoto_api && cd hitokoto_api
-```
-
-启动服务：
-
-```bash frame="terminal"
-docker-compose up -d
-```
-
-:D 是不是很简单呢？嘻嘻。
-
-## 配置文件
-
-以下是对常用配置的简单介绍，在实际使用中，请去除掉注解部分。
-
-```yaml frame="code" title="配置示例.yaml" {6-7,10-11}
-# 自 v1.6.0 起使用 yaml 格式的配置文件
-name: "" # 服务名称，例如：hitokoto
-url: "" # 服务地址，例如：https://v1.hitokoto.cn
-api_name: "" # 服务表示，例如：cd-01-demo
-server: # 配置 HTTP 服务的信息
-  host: 127.0.0.1 # 监听的地址
-  port: "8000" # 监听的端口
-  compress_body: true # 是否使用 GZIP 压缩
-redis: # 配置 Redis
-  host: 127.0.0.1 # Redis 主机名
-  port: 6379 # Redis 端口
-  password: "" # Redis 密码
-  database: 0 # Redis 数据库
-sentences_ab_switcher: # 本节是服务 AB 异步更新的配置，如果您不知道这个是什么意思，请保持默认
-  a: 1 # a 状态对应的 redis 数据库
-  b: 2 # b 状态对应的 redis 数据库
-log_level: info # 本节已废弃，输出到日记文件的一律为 Error；输出到终端由 flag `-D` 控制。
-remote_sentences_url: https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@latest/ # 语句库地址，通常默认即可。如果您想使用您自己打包部署的语句库，您可以修改此项
-workers: 0 # 启动 Worker 数目。0 表示启动和 CPU 核心数相同数量的 Worker
+```yaml frame="code" title="config.yml" {1,3-4}
+# yaml-language-server: $schema=./config.schema.json
+api_name: "edge-01"
+server:
+  hosts: ["127.0.0.1"]
+  port: 8000
+  compress_body: true
+sentences:
+  integrity: required
+  sync_cron: "1 */30 * * * *"
 requests:
-  enabled: true # 是否启用请求数目统计
-  hosts: # 需要单独统计的主机名
+  save_interval_ms: 10000
+  hosts:
     - v1.hitokoto.cn
-    - international.v1.hitokoto.cn
-    - api.a632079.me
-    - api.hitokoto.cn
-    - sslapi.hitokoto.cn
-telemetry: # 遥测服务
-  performance: true # 性能监控
-  error: true # 错误报告
-  usage: true # 使用报告
 ```
+
+完整的字段说明、环境变量映射（`HITOKOTO_*` 双下划线规则）、启动 Banner 与 `/status?coverage=1` 监控详情，请继续阅读下一节 **[配置详解](/sentence/config/)**。

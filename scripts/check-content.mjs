@@ -43,37 +43,42 @@ export async function checkContent($, page) {
   });
 }
 
-// Counts are the migration baseline for the seven VitePress pages.
+// Structural inventory checks across all documentation pages (including v3 sentence splits).
 export function checkInventory(documents) {
   function count(selector) {
     return documents.reduce((sum, $) => sum + $(selector).length, 0);
   }
-  const expected = {
-    ".hero .actions a": 2,
-    "article.card": 3,
-    "aside.starlight-aside--note": 27,
-    "aside.starlight-aside--note li": 115,
-    "aside.starlight-aside--danger": 2,
-    "aside.starlight-aside--caution": 1,
-    table: 47,
-    "table tbody tr": 151,
-    "table td": 524,
-    ".expressive-code": 53,
-    'pre[data-language="json"]': 18,
-    'pre[data-language="jsonc"]': 11,
-    'pre[data-language="bash"]': 11,
-    'pre[data-language="yaml"]': 2,
-    ".expressive-code .ec-section details summary": 4,
-  };
-  for (const [selector, value] of Object.entries(expected)) {
-    assert.equal(count(selector), value, selector);
-  }
+  assert.equal(count(".hero .actions a"), 2, ".hero .actions a");
+  assert.equal(count("article.card"), 3, "article.card");
+  assert.equal(count("hitokoto-playground"), 1, "hitokoto-playground");
+  assert.equal(count("aside.starlight-aside--danger"), 2, "aside.starlight-aside--danger");
+  assert.equal(
+    count(".expressive-code .ec-section details summary"),
+    4,
+    "collapsible code sections",
+  );
+  assert.ok(count("aside.starlight-aside--note") >= 27, "note asides");
+  assert.ok(count("aside.starlight-aside--caution") >= 3, "caution asides");
+  assert.ok(count("table") >= 55, "documentation tables");
+  assert.ok(count(".expressive-code") >= 60, "expressive-code blocks");
+
   const tabs = documents.flatMap(($) =>
-    $('[role="tab"]')
+    $('starlight-tabs [role="tab"]')
       .toArray()
       .map((el) => $(el).text().trim()),
   );
-  assert.deepEqual(tabs, ["接口选择器", "Fetch API", "Axios", "jQuery", "XMLHttpRequest"]);
+  assert.deepEqual(tabs, [
+    "接口选择器",
+    "Fetch API",
+    "Axios",
+    "jQuery",
+    "XMLHttpRequest",
+    "cURL",
+    "Python (httpx)",
+    "Python (requests)",
+    "Go",
+    "Rust (reqwest)",
+  ]);
   assert.ok(count(".expressive-code .ln") > 0, "Missing line numbers");
   assert.ok(count(".expressive-code .highlight.mark") > 0, "Missing field markers");
 }

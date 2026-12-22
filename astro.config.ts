@@ -62,7 +62,16 @@ export default defineConfig({
       locales: { root: { label: "简体中文", lang: "zh-CN" } },
       sidebar: [
         { label: "序", items: [{ label: "主页", link: "/" }, "introduce"] },
-        { label: "语句接口", items: ["sentence", "sentence/demo", "sentence/deploy"] },
+        {
+          label: "语句接口",
+          items: [
+            "sentence",
+            "sentence/demo",
+            "sentence/deploy",
+            "sentence/config",
+            "sentence/migration",
+          ],
+        },
         { label: "核心接口", items: ["core", "core/interface"] },
       ],
       expressiveCode: {
