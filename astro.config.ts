@@ -127,7 +127,21 @@ export default defineConfig({
             "sentence/migration",
           ],
         },
-        { label: "语句包", items: ["bundle", "bundle/parser", "bundle/explorer"] },
+        {
+          label: "语句包",
+          items: [
+            "bundle",
+            "bundle/explorer",
+            {
+              label: "解析器使用指南",
+              items: [
+                { label: "总览与安全契约", slug: "bundle/parser" },
+                "bundle/parser/js",
+                "bundle/parser/rust",
+              ],
+            },
+          ],
+        },
         { label: "核心接口", items: ["core", "core/interface"] },
       ],
       expressiveCode: {

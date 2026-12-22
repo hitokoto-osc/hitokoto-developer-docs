@@ -30,7 +30,7 @@ const queries = [
   ["docker-compose", "sentence/deploy/docker/#使用-docker-compose-启动服务"],
   ["latest-alpine", "sentence/deploy/docker/#镜像标签说明"],
   ["protocol_version", "bundle/#清单文件versionjson"],
-  ["openBundle", "bundle/parser/#openbundlesource-options-参数与方法"],
+  ["openBundle", "bundle/parser/js/#openbundlesource-options-参数与方法"],
 ];
 
 async function checkSearch(page, [term, destination]) {
@@ -106,8 +106,10 @@ const extraRoutes = [
   "sentence/config/",
   "sentence/migration/",
   "bundle/",
-  "bundle/parser/",
   "bundle/explorer/",
+  "bundle/parser/",
+  "bundle/parser/js/",
+  "bundle/parser/rust/",
 ];
 
 async function checkCodeBlocksAndGroups(page) {
@@ -266,9 +268,9 @@ async function checkCodeBlocksAndGroups(page) {
       ).length,
   );
   assert.equal(visibleGroupHeaders, 0, "Code Group must not render nested frame headers");
-  // Verify unified Code Groups on /bundle/parser/
-  await page.goto(base + "bundle/parser/");
-  const bundleTabs = [
+  // Verify unified Code Groups on /bundle/parser/js/ and /bundle/parser/rust/
+  await page.goto(base + "bundle/parser/js/");
+  const bundleJsTabs = [
     "pnpm",
     "npm",
     "bun",
@@ -277,27 +279,49 @@ async function checkCodeBlocksAndGroups(page) {
     "批量流式（batch）",
     "浏览器（esm.run）",
     "CommonJS（require）",
-    "异步本地目录（FsSource）",
-    "异步远端 URL（HttpSource）",
-    "同步读取（SentenceIter）",
   ];
-  for (const label of bundleTabs) {
+  for (const label of bundleJsTabs) {
     const tab = page.locator("starlight-tabs").getByRole("tab", { name: label, exact: true });
     // oxlint-disable-next-line no-await-in-loop
     await tab.click();
     // oxlint-disable-next-line no-await-in-loop
     assert.equal(await tab.getAttribute("aria-selected"), "true");
   }
-  const visibleBundleGroupHeaders = await page.evaluate(
+  const visibleBundleJsGroupHeaders = await page.evaluate(
     () =>
       [...document.querySelectorAll("starlight-tabs .expressive-code .frame .header")].filter(
         (el) => getComputedStyle(el).display !== "none",
       ).length,
   );
   assert.equal(
-    visibleBundleGroupHeaders,
+    visibleBundleJsGroupHeaders,
     0,
-    "Bundle parser Code Groups must not render nested frame headers",
+    "Bundle JS parser Code Groups must not render nested frame headers",
+  );
+
+  await page.goto(base + "bundle/parser/rust/");
+  const bundleRustTabs = [
+    "异步本地目录（FsSource）",
+    "异步远端 URL（HttpSource）",
+    "同步读取（SentenceIter）",
+  ];
+  for (const label of bundleRustTabs) {
+    const tab = page.locator("starlight-tabs").getByRole("tab", { name: label, exact: true });
+    // oxlint-disable-next-line no-await-in-loop
+    await tab.click();
+    // oxlint-disable-next-line no-await-in-loop
+    assert.equal(await tab.getAttribute("aria-selected"), "true");
+  }
+  const visibleBundleRustGroupHeaders = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("starlight-tabs .expressive-code .frame .header")].filter(
+        (el) => getComputedStyle(el).display !== "none",
+      ).length,
+  );
+  assert.equal(
+    visibleBundleRustGroupHeaders,
+    0,
+    "Bundle Rust parser Code Groups must not render nested frame headers",
   );
   console.log(
     `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and all Code Groups.`,
@@ -434,8 +458,10 @@ async function checkSentencePlayground(page) {
       "sentence/config/",
       "sentence/migration/",
       "bundle/",
-      "bundle/parser/",
       "bundle/explorer/",
+      "bundle/parser/",
+      "bundle/parser/js/",
+      "bundle/parser/rust/",
     ]) {
       // oxlint-disable-next-line no-await-in-loop
       await pgPage.goto(base + r);
@@ -654,6 +680,29 @@ async function checkBundleExplorer() {
       .locator('[data-role="json-host"][data-highlighted="true"] pre.shiki span')
       .first()
       .waitFor();
+
+    // Verify desktop left list pane stretches cleanly to match right detail pane height (no bottom gap)
+    const layoutMetrics = await bePage.evaluate(() => {
+      const listPane = document.querySelector(".be-list-pane")?.getBoundingClientRect();
+      const detailPane = document.querySelector(".be-detail-pane")?.getBoundingClientRect();
+      const list = document.querySelector('[data-role="sentence-list"]')?.getBoundingClientRect();
+      return {
+        paneDelta:
+          listPane && detailPane
+            ? Math.abs(listPane.height - detailPane.height)
+            : Number.POSITIVE_INFINITY,
+        listBottomGap:
+          listPane && list ? Math.abs(listPane.bottom - list.bottom) : Number.POSITIVE_INFINITY,
+      };
+    });
+    assert.ok(
+      layoutMetrics.paneDelta <= 2,
+      `Left/right pane height mismatch: ${layoutMetrics.paneDelta}`,
+    );
+    assert.ok(
+      layoutMetrics.listBottomGap <= 2,
+      `Left list bottom gap: ${layoutMetrics.listBottomGap}`,
+    );
 
     // Keyword & length filter
     await exp.locator('[data-field="search"]').fill("幸运星");

@@ -2103,7 +2103,8 @@ import { OFFICIAL_PRESETS } from "../lib/bundle-explorer-runtime";
   .be-split {
     display: grid;
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    min-height: 22rem;
+    align-items: stretch;
+    min-height: 24rem;
   }
 
   .be-list-pane {
@@ -2111,12 +2112,15 @@ import { OFFICIAL_PRESETS } from "../lib/bundle-explorer-runtime";
     flex-direction: column;
     border-inline-end: 1px solid var(--sl-color-hairline);
     min-width: 0;
+    min-height: 0;
   }
 
   .be-list {
     display: flex;
     flex-direction: column;
-    max-height: 28rem;
+    flex: 1 1 0;
+    height: 0;
+    min-height: 22rem;
     overflow-y: auto;
   }
 
@@ -2350,6 +2354,9 @@ import { OFFICIAL_PRESETS } from "../lib/bundle-explorer-runtime";
     }
 
     .be-list {
+      flex: none;
+      height: auto;
+      min-height: 0;
       max-height: 18rem;
     }
 

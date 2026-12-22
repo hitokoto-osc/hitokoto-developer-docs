@@ -1,0 +1,252 @@
+---
+title: JavaScript / TypeScript
+description: 使用官方零依赖流式解析器 @hitokoto/bundle-parser（0.2.0）在 Node.js、Bun 与现代浏览器中安全读取并校验一言语句包。
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import ParamField from "../../../../components/ParamField.astro";
+import ParamList from "../../../../components/ParamList.astro";
+
+[`@hitokoto/bundle-parser`](https://www.npmjs.com/package/@hitokoto/bundle-parser) 是纯 TypeScript 编写的零运行时依赖流式解析器，无原生二进制与 WASM，原生支持 **Node.js 24+**、**Bun 1.4.5+** 与 **现代浏览器 / 边缘运行时**（`0.2.0+` 通过 `browser` 条件导出与 `@hitokoto/bundle-parser/browser` 子路径提供零 `node:*` 依赖入口），同时内置完整的 TypeScript 类型与 JSON Schema。
+
+- 集成前建议先阅读 **[解析器总览与安全契约](/bundle/parser/)**（含 EOF 暂定记录语义与稳定错误码全表）。
+- 想零配置直接在浏览器体验流式解析与本地离线目录校验？请打开 **[在线解析器](/bundle/explorer/)**。
+
+## 安装
+
+<Tabs>
+
+<TabItem label="pnpm">
+
+```shell frame="none"
+pnpm add @hitokoto/bundle-parser
+```
+
+</TabItem>
+
+<TabItem label="npm">
+
+```shell frame="none"
+npm install @hitokoto/bundle-parser
+```
+
+</TabItem>
+
+<TabItem label="bun">
+
+```shell frame="none"
+bun add @hitokoto/bundle-parser
+```
+
+</TabItem>
+
+</Tabs>
+
+## 快速上手
+
+<Tabs>
+
+<TabItem label="远端 CDN（推荐）">
+
+```ts
+import { openBundle, ParseError } from "@hitokoto/bundle-parser";
+
+const bundle = await openBundle({
+  index: "https://sentences-bundle.hitokoto.cn/version.json",
+  files: "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/",
+});
+
+console.log("bundle version:", bundle.version.bundle_version);
+const categories = await bundle.categories();
+console.log("categories:", categories.map((c) => `${c.key}:${c.name}`).join(", "));
+
+// 事务式消费：先收集/写入临时槽位，待 for await 完整到达 EOF（校验通过）后再提交
+const staged = [];
+try {
+  for await (const sentence of bundle.sentences("a")) {
+    staged.push(sentence);
+  }
+  console.log(`verified ${staged.length} sentences in category a`);
+} catch (err) {
+  if (err instanceof ParseError) {
+    console.error(`parse failed [${err.code}]`, err.location, err.expected, err.actual);
+  }
+  throw err;
+}
+```
+
+</TabItem>
+
+<TabItem label="本地目录（ESM）">
+
+```ts
+import { openBundle } from "@hitokoto/bundle-parser";
+
+const bundle = await openBundle({ dir: "./sentences-bundle" });
+
+for (const record of bundle.version.sentences) {
+  let count = 0;
+  for await (const sentence of bundle.sentences(record.key)) {
+    count += 1;
+    if (count === 1) {
+      console.log(`[${record.key}] ${sentence.hitokoto}`);
+    }
+  }
+  console.log(`[${record.key}] total verified: ${count}`);
+}
+```
+
+</TabItem>
+
+<TabItem label="批量流式（batch）">
+
+```ts
+import { openBundle } from "@hitokoto/bundle-parser";
+
+const bundle = await openBundle({ dir: "./sentences-bundle" });
+
+// 每批最多返回 64 条（最后一批可能不足 64 条），适合批量入库或索引构建
+for await (const rows of bundle.sentences("d", { batch: 64 })) {
+  console.log(`staged batch of ${rows.length} rows`);
+}
+```
+
+</TabItem>
+
+<TabItem label="浏览器（esm.run）">
+
+```js
+// 0.2.0+ 提供零 Node 依赖浏览器入口，可通过 esm.run 直接在浏览器中 import
+import { openBundle } from "https://esm.run/@hitokoto/bundle-parser@0.2.0";
+
+const bundle = await openBundle({
+  index: "https://sentences-bundle.hitokoto.cn/version.json",
+  files: "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/",
+});
+
+const staged = [];
+for await (const sentence of bundle.sentences("l")) {
+  staged.push(sentence);
+}
+console.log(`verified ${staged.length} sentences from v${bundle.version.bundle_version}`);
+```
+
+</TabItem>
+
+<TabItem label="CommonJS（require）">
+
+```js
+// Node.js 24+ 与 Bun 可直接通过 require 加载同一份 ESM 实现
+const { openBundle } = require("@hitokoto/bundle-parser");
+
+async function main() {
+  const bundle = await openBundle({ dir: "./sentences-bundle" });
+  for await (const sentence of bundle.sentences("k")) {
+    console.log(`${sentence.hitokoto} —— ${sentence.from}`);
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
+
+</TabItem>
+
+</Tabs>
+
+## 浏览器离线流（`CustomSource` + `File.stream()`）
+
+在浏览器或边缘运行时中，如需直接解析用户通过 `<input type="file" webkitdirectory>` 或拖拽选中的本地语句包目录，可传入 `0.2.0+` 新增的 `{ source: CustomSource }` 并返回原生 `File.stream()`，无需任何服务器中转即可执行完整协议校验与 EOF SHA-256 核验：
+
+```ts
+import { openBundle, ParseError, type CustomSource } from "@hitokoto/bundle-parser/browser";
+
+function createFileMapSource(files: Map<string, File>): CustomSource {
+  return {
+    open(location) {
+      const path = location.kind === "index" ? "version.json" : location.path.replace(/^\.\//, "");
+      const file = files.get(path);
+      if (!file) {
+        throw new ParseError("Io", { location: path });
+      }
+      return file.stream();
+    },
+  };
+}
+
+const bundle = await openBundle({ source: createFileMapSource(selectedFilesMap) });
+for await (const sentence of bundle.sentences("a")) {
+  console.log(sentence.hitokoto);
+}
+```
+
+## `openBundle(source, options?)` 参数与方法
+
+<ParamList title="Source（三选一）">
+  <ParamField name="dir" type="string">
+    本地语句包根目录路径（包含 `version.json`），仅限 Node.js / Bun 服务端入口。与 `index` /
+    `files`、`source` 互斥。
+  </ParamField>
+  <ParamField name="index" type="string | URL">
+    远端 `version.json` 的 HTTP/HTTPS 地址（Node.js、Bun 与浏览器均支持）。URL
+    不得包含用户名或密码（否则抛出 `InvalidUrl`）。
+  </ParamField>
+  <ParamField name="files" type="string" optional>
+    远端数据文件基础 URL 模板，支持 `{bundle_version}`
+    占位符（打开清单后替换为实际版本并固化）。省略时默认以 `index` 所在目录作为基准路径。
+  </ParamField>
+  <ParamField name="source" type="CustomSource">
+    `0.2.0+` 新增自定义字节流数据源（`{ open(location, options) => ReadableStream<Uint8Array> | AsyncIterable<Uint8Array> }`），可用于浏览器 `File.stream()` 本地离线目录解析、对象存储或内存测试，Node.js 与浏览器入口均支持。
+  </ParamField>
+</ParamList>
+
+<ParamList title="Options（资源限制与超时）">
+  <ParamField name="chunkSize" type="number" defaultValue="16384" optional>
+    单次读取块字节上限（默认 16 KiB，必须为正安全整数）。
+  </ParamField>
+  <ParamField name="elementLimit" type="number" defaultValue="65536" optional>
+    单条句子 JSON 对象的最大字节数（默认 64 KiB），超出时抛出 `ElementTooLarge`。
+  </ParamField>
+  <ParamField name="indexLimit" type="number" defaultValue="1048576" optional>
+    `version.json` 与 `categories.json` 的最大字节上限（默认 1 MiB），超出时抛出 `IndexTooLarge`。
+  </ParamField>
+  <ParamField name="timeoutMs" type="number" defaultValue="30000" optional>
+    单个 HTTP 请求的整请求超时时间（毫秒，默认 30 秒，上限为 32 位正整数 `0x7fffffff`）。
+  </ParamField>
+</ParamList>
+
+<ParamList title="Bundle 实例成员">
+  <ParamField name="bundle.version" type="VersionData">
+    已通过协议与路径校验的 `version.json` 清单对象（只读）。
+  </ParamField>
+  <ParamField name="bundle.categories(options?)" type="Promise<Categories>">
+    按需加载并校验 `categories.json`。支持传入 `{ expected?: { sha256?: string; size?: number } }`
+    额外指定预期摘要或字节数；若与清单记录冲突，抛出 `ConflictingExpected`。
+  </ParamField>
+  <ParamField name="bundle.sentences(key, options?)" type="AsyncIterable<Sentence | Sentence[]>">
+    按分类键 `key` 流式读取对应句子文件，并在 EOF 自动完成 `size` 与 `sha256` 校验。支持传入
+    `{ expected?, batch? }`：`batch` 为正整数时按批产出 `Sentence[]`，不传时逐条产出 `Sentence`。
+  </ParamField>
+</ParamList>
+
+## 共享类型与 JSON Schema 导出
+
+所有协议类型均由 Rust `hitokoto-bundle-schema` 自动生成，可直接从主入口、浏览器子路径或 `./types` 导入：
+
+```ts
+import type { Categories, Category, Sentence, VersionData } from "@hitokoto/bundle-parser/types";
+import versionSchema from "@hitokoto/bundle-parser/json-schema/version.schema.json" with { type: "json" };
+import sentenceSchema from "@hitokoto/bundle-parser/json-schema/sentence.schema.json" with { type: "json" };
+```
+
+可用 JSON Schema 子路径包括：`version.schema.json`、`categories.schema.json`、`category.schema.json`、`sentences.schema.json` 与 `sentence.schema.json`。
+
+## 错误处理（`ParseError`）
+
+捕获 `ParseError` 实例后请始终判断机器可读的 `err.code`（完整错误码含义与处置建议请参阅 **[稳定错误码对照](/bundle/parser/#稳定错误码对照)**）：
+
+- `err.code`：稳定错误码（如 `"IntegrityMismatch"`、`"SizeMismatch"`、`"UnsupportedProtocol"`、`"HttpStatus"`）。
+- `err.location`：脱敏后的出错文件路径或 URL（不含 query、hash 与凭据）。
+- `err.expected` / `err.actual`：在摘要校验、字节数不符或 HTTP 状态码异常时提供预期值与实际值。

@@ -101,17 +101,6 @@ const extraBundlePages = [
     ],
   },
   {
-    source: "docs/bundle/parser.md",
-    paths: ["/bundle/parser/"],
-    title: "解析器使用指南 | 一言开发者中心",
-    anchors: [
-      "共同设计契约与安全语义",
-      "typescript--javascripthitokotobundle-parser",
-      "rusthitokoto-bundle-parser",
-      "稳定错误码对照",
-    ],
-  },
-  {
     source: "docs/bundle/explorer.md",
     paths: ["/bundle/explorer/"],
     title: "在线解析器 | 一言开发者中心",
@@ -121,6 +110,36 @@ const extraBundlePages = [
       "按需流式解码与-eof-完整性验证",
       "常见问题排查",
     ],
+  },
+  {
+    source: "docs/bundle/parser/index.md",
+    paths: ["/bundle/parser/"],
+    title: "解析器使用指南 | 一言开发者中心",
+    anchors: [
+      "选择语言-sdk-或在线体验",
+      "官方实现与协议兼容矩阵",
+      "共同设计契约与安全语义",
+      "稳定错误码对照",
+    ],
+  },
+  {
+    source: "docs/bundle/parser/js.md",
+    paths: ["/bundle/parser/js/"],
+    title: "JavaScript / TypeScript | 一言开发者中心",
+    anchors: [
+      "安装",
+      "快速上手",
+      "浏览器离线流customsource--filestream",
+      "openbundlesource-options-参数与方法",
+      "共享类型与-json-schema-导出",
+      "错误处理parseerror",
+    ],
+  },
+  {
+    source: "docs/bundle/parser/rust.md",
+    paths: ["/bundle/parser/rust/"],
+    title: "Rust | 一言开发者中心",
+    anchors: ["安装与依赖配置", "代码示例", "核心选项与类型参考", "错误处理parseerror"],
   },
 ];
 

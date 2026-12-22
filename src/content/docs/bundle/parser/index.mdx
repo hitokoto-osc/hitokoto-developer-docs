@@ -1,0 +1,104 @@
+---
+title: 解析器使用指南
+description: 了解官方流式语句包解析器（JavaScript / TypeScript 与 Rust）的共同设计契约、EOF SHA-256 安全语义、协议兼容矩阵与稳定错误码对照。
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+import ParamField from "../../../../components/ParamField.astro";
+import ParamList from "../../../../components/ParamList.astro";
+
+export const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+为了避免消费端将整个语句库一次性载入内存或手写容易出错的路径与哈希校验逻辑，[`hitokoto-osc/sentence-generator`](https://github.com/hitokoto-osc/sentence-generator) 仓库在同一份共享协议定义（`hitokoto-bundle-schema`）之上维护了 **JavaScript / TypeScript** 与 **Rust** 两套官方流式解析器（均采用 **Apache-2.0** 开源许可）。
+
+## 选择语言 SDK 或在线体验
+
+<CardGrid>
+  <LinkCard
+    title="JavaScript / TypeScript"
+    description="@hitokoto/bundle-parser（0.2.0）：零依赖纯 TypeScript，原生支持 Node.js 24+、Bun、现代浏览器（esm.run）与 CustomSource 离线流。"
+    href={`${base}/bundle/parser/js/`}
+  />
+  <LinkCard
+    title="Rust"
+    description="hitokoto-bundle-parser（0.1.0）+ hitokoto-bundle-schema（1.0.0）：Tokio 异步 fs/http 流式读取与零异步 sans-I/O 解码核心。"
+    href={`${base}/bundle/parser/rust/`}
+  />
+  <LinkCard
+    title="在线解析器（浏览器直接体验）"
+    description="零配置直接在浏览器中流式解析官方镜像、自定义 URL 或本地语句包目录，实时查看 EOF SHA-256 校验结果。"
+    href={`${base}/bundle/explorer/`}
+  />
+  <LinkCard
+    title="语句包总览与协议规范"
+    description="查看 sentences-bundle 分发镜像、1.0.x 目录结构、字段定义与 AGPL-3.0 开源许可说明。"
+    href={`${base}/bundle/`}
+  />
+</CardGrid>
+
+## 官方实现与协议兼容矩阵
+
+| 实现                                                 | 运行时 / 形态                                                                  | 协议兼容          | 分发方式                                                                                              |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------------------------- |
+| **[`@hitokoto/bundle-parser`](/bundle/parser/js/)**  | 纯 TypeScript / ESM（兼支持 CJS `require` 与零 Node 浏览器入口），零运行时依赖 | 稳定版 `1.0.x`    | [npm](https://www.npmjs.com/package/@hitokoto/bundle-parser)（Node.js 24+ / Bun 1.4.5+ / 现代浏览器） |
+| **[`hitokoto-bundle-parser`](/bundle/parser/rust/)** | Rust 异步流式（`fs` / `http` / 自定义 `Source`）与 sans-I/O 同步核心           | 稳定版 `1.0.x`    | [crates.io](https://crates.io/crates/hitokoto-bundle-parser)（Rust 1.100+ / `edition = "2024"`）      |
+| **`hitokoto-bundle-schema`**                         | Rust 共享协议类型定义 + JSON Schema 生成源                                     | `1.0.0` / `1.0.1` | [crates.io](https://crates.io/crates/hitokoto-bundle-schema)                                          |
+
+## 共同设计契约与安全语义
+
+两套解析器共享完全一致的协议与安全边界，集成前请务必了解以下四点：
+
+1. **按需打开与有界内存**：打开语句包仅读取轻量的 `version.json`；`categories()` 按需加载分类表；每次调用 `sentences(key)` 都打开独立流逐条解码，不做隐式缓存、自动重试或磁盘写入。顺序处理各个分类即可将峰值内存稳定在几十 KiB 级别。
+2. **仅接受稳定版 `1.0.x` 协议**：解析器校验 `protocol_version` 为稳定语义化版本 `1.0.x`，拒绝预发布版本以及更高次/主版本；读取分类文件时严格按照清单中的 `path`（而非用 `key` 猜测路径），并拒绝含 `..`、绝对路径、反斜杠或驱动器冒号的越界路径。
+3. **EOF 校验与暂定记录（Provisional Records）**：完整性校验（`size` 与标准 Base64 `sha256`）作用在 HTTP 解压后的原始 JSON 字节上，**只有在完整读到文件末尾（EOF）后才能确认文件未被截断或篡改**。流结束之前产出的所有句子均应视为暂定数据——事务式消费者必须等待流正常结束后再原子提交（提前 `break` 不会校验剩余字节）。
+4. **远端固定版本模板**：从远端拉取时，建议将 `index` 指向实时 `version.json`（如 `https://sentences-bundle.hitokoto.cn/version.json`），同时为数据文件传入带 `{bundle_version}` 占位符的不可变模板（如 `https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/`），防止跨版本混读。HTTP 来源禁用内嵌凭据 URL（`userinfo`）与非 `http/https` 跳转，并默认启用 `gzip` 压缩。
+
+## 稳定错误码对照
+
+无论使用 TypeScript 的 `ParseError.code`（详见 [JavaScript / TypeScript 指南](/bundle/parser/js/)）还是 Rust 的 `ParseError` 枚举（详见 [Rust 指南](/bundle/parser/rust/)），**业务控制流都应匹配稳定错误码而非解析错误文本**。下表列出全部通用错误类别与处置建议：
+
+<ParamList title="协议与清单校验">
+  <ParamField name="UnsupportedProtocol" type="error">
+    `protocol_version` 不是受支持的稳定版 `1.0.x`（如出现 `1.1.0`、`2.0.0`
+    或预发布后缀），应升级解析器或拒绝加载。
+  </ParamField>
+  <ParamField name="InvalidBundleVersion" type="error">
+    `bundle_version` 不是合法的语义化版本号。
+  </ParamField>
+  <ParamField name="DuplicateCategory / UnknownCategory" type="error">
+    清单中存在重复分类键，或调用方请求了清单中不存在的分类 `key`。
+  </ParamField>
+  <ParamField name="Index / IndexTooLarge" type="error">
+    `version.json` 或 `categories.json` JSON 语法/字段类型非法，或体积超过 `indexLimit` /
+    `max_index_bytes`。
+  </ParamField>
+</ParamList>
+
+<ParamList title="路径、网络与流式分帧">
+  <ParamField name="InvalidRecordPath / InvalidUrl" type="error">
+    索引 `path` 存在路径穿越/非法字符，或 HTTP URL 非 `http(s)` / 含有内嵌 `userinfo` 凭据。
+  </ParamField>
+  <ParamField name="Io / Http / HttpStatus" type="error">
+    本地文件读写失败、网络/超时异常或远端返回非 `200 OK` 状态码（TypeScript 在 `err.actual`、Rust
+    在 `status` 字段提供状态码）。
+  </ParamField>
+  <ParamField name="Element / ElementTooLarge / Frame" type="error">
+    单条句子反序列化失败、超出单元素字节上限，或数组 JSON 分帧异常（TS 细分为
+    `ExpectedArray`、`ExpectedObject`、`ExpectedCommaOrEnd`、`TrailingComma`、`TrailingData`、`UnexpectedEof`、`ByteOrderMark`，Rust
+    归于 `ParseError::Frame { kind: FrameErrorKind, .. }`）。
+  </ParamField>
+</ParamList>
+
+<ParamList title="内容一致性与完整性校验">
+  <ParamField name="TypeMismatch" type="error">
+    分类文件中的某条句子 `type` 字段与所属分类 `key` 不一致。
+  </ParamField>
+  <ParamField name="SizeMismatch / IntegrityMismatch" type="error">
+    文件到达 EOF 时实际解压字节数或 SHA-256（标准 Base64）与预期不符——应丢弃本轮所有暂定记录，保留上一份可用快照。
+  </ParamField>
+  <ParamField name="ConflictingExpected / InvalidLimit" type="error">
+    调用方显式传入的 `expected` 与 `version.json` 中的摘要/字节数冲突，或传入了 `<= 0` 的非法限额参数。
+  </ParamField>
+</ParamList>
+
+> 关于语句包在自托管服务端中的自动同步周期、`integrity: required | auto` 开关与离线目录配置，请参阅 **[配置详解](/sentence/config/#sentences句库同步与校验)**。

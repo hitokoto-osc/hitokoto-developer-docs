@@ -13,8 +13,10 @@ export async function checkContent($, page) {
     "docs/sentence/deploy/edge.md",
     "docs/sentence/config.md",
     "docs/bundle/index.md",
-    "docs/bundle/parser.md",
     "docs/bundle/explorer.md",
+    "docs/bundle/parser/index.md",
+    "docs/bundle/parser/js.md",
+    "docs/bundle/parser/rust.md",
   ].includes(page.source);
   const resolvedSource =
     page.source === "docs/sentence/deploy.md" ? "docs/sentence/deploy/index.md" : page.source;
