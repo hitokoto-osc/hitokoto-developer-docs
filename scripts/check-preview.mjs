@@ -24,7 +24,39 @@ async function get(path, type) {
   return response;
 }
 
-const routes = baseline.pages.map(({ paths }) => base + paths[0].slice(1).replace(/\.html$/, "/"));
+const extraSentencePages = [
+  {
+    source: "docs/sentence/config.md",
+    paths: ["/sentence/config/"],
+    title: "配置详解 | 一言开发者中心",
+    anchors: [
+      "配置详解",
+      "配置文件查找与优先级",
+      "json-schema-编辑器智能提示",
+      "yaml-全量配置参考",
+      "环境变量规则hitokoto_",
+      "本地数据目录与存储结构",
+      "健康检查与监控端点",
+      "生产完整配置示例",
+    ],
+  },
+  {
+    source: "docs/sentence/migration.md",
+    paths: ["/sentence/migration/"],
+    title: "迁移与运维 | 一言开发者中心",
+    anchors: [
+      "迁移与运维",
+      "v2-与-v3-核心差异",
+      "环境变量重命名对照表",
+      "容器与数据卷迁移步骤",
+      "历史请求统计迁移",
+      "安全回滚与再次升级",
+    ],
+  },
+];
+
+const allPages = [...baseline.pages.slice(0, 5), ...extraSentencePages, ...baseline.pages.slice(5)];
+const routes = allPages.map(({ paths }) => base + paths[0].slice(1).replace(/\.html$/, "/"));
 const assets = new Set();
 async function verifyPage(page, index) {
   const path = routes[index];
@@ -84,7 +116,7 @@ async function verifyPage(page, index) {
 }
 
 try {
-  const documents = await Promise.all(baseline.pages.map(verifyPage));
+  const documents = await Promise.all(allPages.map(verifyPage));
   checkInventory(documents);
   const idsByPath = new Map(
     documents.map(($, i) => [

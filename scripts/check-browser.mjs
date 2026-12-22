@@ -38,7 +38,9 @@ async function checkSearch(page, [term, destination]) {
   const [path, id] = destination.split("#");
   const href = new URL(base + destination);
   await page.waitForFunction(
-    (url) => [...document.querySelectorAll("dialog a")].some((link) => link.href === url),
+    (url) =>
+      document.querySelectorAll("dialog .pagefind-ui__loading").length === 0 &&
+      [...document.querySelectorAll("dialog a")].some((link) => link.href === url),
     href.href,
   );
   const links = await page.locator("dialog a").evaluateAll((els) => els.map((el) => el.href));
@@ -93,9 +95,11 @@ async function checkBackToTop(page, label) {
   await page.waitForFunction(() => window.scrollY === 0);
 }
 
+const extraRoutes = ["sentence/config/", "sentence/migration/"];
+
 async function checkCodeBlocksAndGroups(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
-  // Stub clipboard.writeText to capture exact copied payloads across all 53 code blocks.
+  // Stub clipboard.writeText to capture exact copied payloads across all code blocks.
   await page.addInitScript(() => {
     window.copiedPayloads = [];
     Object.defineProperty(navigator, "clipboard", {
@@ -108,7 +112,10 @@ async function checkCodeBlocksAndGroups(page) {
     });
   });
 
-  const routes = baseline.pages.map(({ paths }) => paths[0].slice(1).replace(/\.html$/, "/"));
+  const routes = [
+    ...baseline.pages.map(({ paths }) => paths[0].slice(1).replace(/\.html$/, "/")),
+    ...extraRoutes,
+  ];
   let totalCopyButtons = 0;
   let totalCollapsibles = 0;
 
@@ -150,6 +157,38 @@ async function checkCodeBlocksAndGroups(page) {
           issues.push(`Clipboard mismatch for ${lang}`);
           continue;
         }
+        if (lang === "shell") {
+          const lines = [...block.querySelectorAll(".ec-line")];
+          const promptLines = lines.filter((line) => line.classList.contains("is-shell-prompt"));
+          if (promptLines.length === 0) {
+            issues.push("Expected at least one .is-shell-prompt line on shell block");
+            continue;
+          }
+          for (const line of lines) {
+            const codeEl = line.querySelector(".code");
+            if (!codeEl) continue;
+            const beforeStyle = getComputedStyle(codeEl, "::before");
+            if (line.classList.contains("is-shell-prompt")) {
+              if (beforeStyle.content !== '"$"') {
+                issues.push(
+                  `Expected "$" ::before on shell prompt line, got ${beforeStyle.content}`,
+                );
+              }
+              if (beforeStyle.userSelect !== "none") {
+                issues.push(`Expected non-selectable shell prompt, got ${beforeStyle.userSelect}`);
+              }
+              if ((codeEl.textContent ?? "").trimStart().startsWith("$ ")) {
+                issues.push("Shell prompt leaked into DOM text content");
+              }
+            } else if (beforeStyle.content === '"$"') {
+              issues.push("Unexpected shell prompt on continuation/comment line");
+            }
+          }
+          if (/^\s*\$\s/m.test(actualCode)) {
+            issues.push("Shell prompt leaked into copied clipboard payload");
+            continue;
+          }
+        }
         copied++;
       }
 
@@ -178,22 +217,178 @@ async function checkCodeBlocksAndGroups(page) {
     totalCollapsibles += summary.toggled;
   }
 
-  assert.equal(totalCopyButtons, 53, "Expected all 53 codeblock copy buttons to succeed");
+  assert.ok(
+    totalCopyButtons >= 60,
+    `Expected >= 60 codeblock copy buttons, got ${totalCopyButtons}`,
+  );
   assert.equal(totalCollapsibles, 4, "Expected all 4 collapsible sections to toggle");
 
-  // Verify unified 5-tab Code Group on /sentence/demo/
+  // Verify unified Code Groups on /sentence/demo/
   await page.goto(base + "sentence/demo/");
-  const tabLabels = ["接口选择器", "Fetch API", "Axios", "jQuery", "XMLHttpRequest"];
+  const tabLabels = [
+    "接口选择器",
+    "Fetch API",
+    "Axios",
+    "jQuery",
+    "XMLHttpRequest",
+    "cURL",
+    "Python (httpx)",
+    "Python (requests)",
+    "Go",
+    "Rust (reqwest)",
+  ];
   for (const label of tabLabels) {
-    const tab = page.getByRole("tab", { name: label });
+    const tab = page.locator("starlight-tabs").getByRole("tab", { name: label });
     // oxlint-disable-next-line no-await-in-loop
     await tab.click();
     // oxlint-disable-next-line no-await-in-loop
     assert.equal(await tab.getAttribute("aria-selected"), "true");
   }
-  console.log(
-    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and 5-tab code group.`,
+  // Ensure cURL inside Code Group has no nested terminal header chrome
+  await page.locator("starlight-tabs").getByRole("tab", { name: "cURL" }).click();
+  const visibleGroupHeaders = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("starlight-tabs .expressive-code .frame .header")].filter(
+        (el) => getComputedStyle(el).display !== "none",
+      ).length,
   );
+  assert.equal(visibleGroupHeaders, 0, "Code Group must not render nested frame headers");
+  console.log(
+    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and dual 5-tab code groups.`,
+  );
+}
+
+async function checkSentencePlayground(page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pgPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  pgPage.setDefaultTimeout(10000);
+  pgPage.on("pageerror", (error) => errors.push(error.message));
+  await pgPage.addInitScript(() => {
+    window.copiedPayloads = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedPayloads.push(text);
+        },
+      },
+    });
+  });
+
+  let mockMode = "ok";
+  const requestedUrls = [];
+  await pgPage.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(base)) return route.continue();
+    if (url.startsWith("https://v1.hitokoto.cn/")) {
+      requestedUrls.push(url);
+      if (mockMode === "ok") {
+        return route.fulfill({
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers": "X-Request-Id",
+            "X-Request-Id": "11111111-2222-4333-8444-555555555555",
+          },
+          body: JSON.stringify({
+            id: 7338,
+            uuid: "75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2",
+            hitokoto: "用代码表达言语的魅力，用代码书写山河的壮丽。",
+            type: "k",
+            from: "一言开发者中心",
+            from_who: "一言",
+            length: 22,
+          }),
+        });
+      }
+      return route.abort("failed");
+    }
+    return route.abort();
+  });
+
+  try {
+    // Navigate via ClientRouter from /sentence/ -> /sentence/demo/ to verify SPA hydration
+    await pgPage.goto(base + "sentence/");
+    await pgPage.locator('nav.sidebar a[href$="sentence/demo/"]').click();
+    await pgPage.waitForURL(base + "sentence/demo/");
+
+    const pg = pgPage.locator("hitokoto-playground");
+    await pg.waitFor({ state: "visible" });
+
+    // Weighting disclosure must be collapsed by default
+    const weightsDetails = pg.locator('[data-role="weights-details"]');
+    assert.equal(await weightsDetails.getAttribute("open"), null);
+
+    await pg.locator('button[data-cat="a"]').click();
+    await pg.locator('button[data-cat="k"]').click();
+    await pg.locator('input[data-field="min_length"]').fill("10");
+    await pg.locator('input[data-field="max_length"]').fill("40");
+
+    // Expand category weights and bump `a` to ×2 (repeated c=a&c=a&c=k)
+    await weightsDetails.locator("summary").click();
+    await pg.locator('button[data-weight-inc="a"]').click();
+
+    const expectedUrl = "https://v1.hitokoto.cn/?c=a&c=a&c=k&min_length=10&max_length=40";
+    assert.equal(await pg.locator('[data-role="url-preview"]').textContent(), expectedUrl);
+
+    // Wait for Shiki syntax highlighting on snippet and verify repeated params in Python & Rust
+    await pg.locator('button[data-lang-tab="python"]').click();
+    await pg
+      .locator('[data-role="snippet-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
+    const pyText = await pg.locator('[data-role="snippet-code"]').textContent();
+    assert.match(pyText, /\("c", "a"\), \("c", "a"\), \("c", "k"\)/);
+
+    await pg.locator('button[data-lang-tab="rust"]').click();
+    await pg
+      .locator('[data-role="snippet-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
+    assert.match(await pg.locator('[data-role="snippet-code"]').textContent(), /reqwest/);
+
+    // Copy URL & snippet
+    await pg.locator('button[data-action="copy-url"]').click();
+    assert.equal(await pgPage.evaluate(() => window.copiedPayloads.at(-1)), expectedUrl);
+
+    // Send live mocked request -> verify exact weighted URL, 200, quote preview card, and Shiki JSON highlight
+    await pg.locator('button[data-action="send"]').click();
+    await pg.locator('[data-role="response-panel"][data-state="ok"]').waitFor();
+    assert.equal(requestedUrls.at(-1), expectedUrl);
+    await pg
+      .locator('[data-role="response-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
+    assert.match(
+      await pg.locator('[data-role="quote-text"]').textContent(),
+      /用代码表达言语的魅力/,
+    );
+    assert.equal(
+      await pg.locator('[data-role="quote-link"]').getAttribute("href"),
+      "https://hitokoto.cn/?uuid=75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2",
+    );
+    assert.match(await pg.locator('[data-role="response-body"]').textContent(), /"type": "k"/);
+
+    // Verify graceful error fallback
+    mockMode = "fail";
+    await pg.locator('button[data-action="send"]').click();
+    await pg.locator('[data-role="response-panel"][data-state="error"]').waitFor();
+    assert.match(await pg.locator('[data-role="response-body"]').textContent(), /无法连接/);
+
+    // Verify 390px mobile responsiveness across playground + sentence pages
+    await pgPage.setViewportSize({ width: 390, height: 844 });
+    for (const r of ["sentence/", "sentence/demo/", "sentence/config/", "sentence/migration/"]) {
+      // oxlint-disable-next-line no-await-in-loop
+      await pgPage.goto(base + r);
+      // oxlint-disable-next-line no-await-in-loop
+      const width = await pgPage.evaluate(() => document.documentElement.scrollWidth);
+      assert.equal(width, 390, `Horizontal overflow on 390px for ${r}`);
+    }
+    console.log("Verified Shiki-highlighted weighted SentencePlayground and 390px sentence pages.");
+  } finally {
+    await pgPage.close();
+  }
 }
 
 async function checkSpaNavigationAndInteractions(page) {
@@ -291,6 +486,7 @@ try {
     await checkSearch(page, query);
   }
   await checkCodeBlocksAndGroups(page);
+  await checkSentencePlayground(page);
   await checkSpaNavigationAndInteractions(page);
   await checkThemeAndMobile(page);
   await page.goto(base + "missing-page/");

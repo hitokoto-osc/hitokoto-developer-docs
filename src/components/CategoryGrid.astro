@@ -1,0 +1,80 @@
+---
+interface CategoryItem {
+  key: string;
+  label: string;
+  desc: string;
+}
+
+interface Props {
+  items: CategoryItem[];
+}
+
+const { items } = Astro.props;
+---
+
+<div class="cat-grid not-content">
+  {items.map(({ key, label, desc }) => (
+    <div class="cat-cell">
+      <div class="cat-cell__top">
+        <code class="cat-cell__key">{key}</code>
+        <span class="cat-cell__label">{label}</span>
+      </div>
+      <div class="cat-cell__desc">{desc}</div>
+    </div>
+  ))}
+</div>
+
+<style>
+  .cat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-block: 0.85rem 1.15rem;
+  }
+
+  @media (max-width: 44rem) {
+    .cat-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .cat-cell {
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .cat-cell__top {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .cat-cell__key {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.78rem;
+    font-weight: 650;
+    min-width: 1.35rem;
+    text-align: center;
+    padding: 0.05rem 0.28rem;
+    border-radius: 0.25rem;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+  }
+
+  .cat-cell__label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .cat-cell__desc {
+    font-size: 0.775rem;
+    color: var(--sl-color-gray-3);
+    line-height: 1.45;
+  }
+</style>

@@ -587,12 +587,14 @@ footer .meta {
   --hitokoto-code-lang-fg: rgba(199, 198, 226, 0.72);
   --hitokoto-code-lang-bg: rgba(168, 155, 255, 0.08);
   --hitokoto-code-lang-border: rgba(168, 155, 255, 0.16);
+  --hitokoto-shell-prompt-fg: rgba(176, 180, 208, 0.56);
 }
 
 :root[data-theme="light"] {
   --hitokoto-code-lang-fg: #6b6a86;
   --hitokoto-code-lang-bg: rgba(87, 69, 202, 0.06);
   --hitokoto-code-lang-border: rgba(87, 69, 202, 0.14);
+  --hitokoto-shell-prompt-fg: rgba(107, 106, 134, 0.62);
 }
 
 :root .expressive-code {
@@ -745,6 +747,28 @@ footer .meta {
 
 .expressive-code .ec-section summary:hover {
   background-color: color-mix(in srgb, var(--sl-color-accent) 14%, transparent);
+}
+
+/* Non-copyable shell prompt ($) for interactive `shell` blocks (pure CSS ::before, zero clipboard pollution) */
+.expressive-code pre[data-language="shell"] .ec-line .code {
+  padding-inline-start: calc(
+    var(--ecIndent, 0ch) + var(--ec-codePadInl) + 1.25rem - var(--ecGtrBrdWd)
+  );
+}
+
+.expressive-code
+  pre[data-language="shell"]
+  .ec-line.is-shell-prompt:not(.ins):not(.del):not(.mark)
+  .code::before {
+  content: "$";
+  position: absolute;
+  inset-inline-start: calc(var(--ec-codePadInl) - var(--ecGtrBrdWd));
+  width: 1rem;
+  color: var(--hitokoto-shell-prompt-fg);
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Language labels: pure CSS attr(data-language), zero clipboard pollution */
@@ -944,6 +968,33 @@ footer .meta {
   .frame {
   border-radius: 0;
   box-shadow: none;
+  --code-background: var(--cg-panel-bg);
+}
+
+/* Flatten any nested terminal/title frame chrome inside a unified Code Group */
+.sl-markdown-content
+  starlight-tabs:has(> [role="tabpanel"] > .expressive-code:only-child)
+  .expressive-code
+  .frame
+  .header {
+  display: none;
+}
+
+.sl-markdown-content
+  starlight-tabs:has(> [role="tabpanel"] > .expressive-code:only-child)
+  .expressive-code
+  .frame
+  pre
+  > code {
+  padding-block: 1.55rem 0.95rem;
+}
+
+.sl-markdown-content
+  starlight-tabs:has(> [role="tabpanel"] > .expressive-code:only-child)
+  .expressive-code
+  .frame
+  .copy {
+  inset-block-start: 0.42rem;
 }
 
 .sl-markdown-content

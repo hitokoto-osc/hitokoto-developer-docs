@@ -1,0 +1,1761 @@
+---
+const categories = [
+  { key: "a", label: "动画" },
+  { key: "b", label: "漫画" },
+  { key: "c", label: "游戏" },
+  { key: "d", label: "文学" },
+  { key: "e", label: "原创" },
+  { key: "f", label: "网络" },
+  { key: "g", label: "其他" },
+  { key: "h", label: "影视" },
+  { key: "i", label: "诗词" },
+  { key: "j", label: "网易云" },
+  { key: "k", label: "哲学" },
+  { key: "l", label: "抖机灵" },
+];
+
+const endpoints = [
+  { label: "官方全球", url: "https://v1.hitokoto.cn" },
+  { label: "官方海外", url: "https://international.v1.hitokoto.cn" },
+  { label: "本地实例", url: "http://127.0.0.1:8000" },
+];
+
+const snippets = [
+  { id: "curl", label: "cURL" },
+  { id: "fetch", label: "Fetch" },
+  { id: "python", label: "Python" },
+  { id: "go", label: "Go" },
+  { id: "rust", label: "Rust" },
+];
+---
+
+<hitokoto-playground class="not-content" data-pagefind-ignore>
+  <div class="pg-root">
+    <div class="pg-topbar">
+      <span class="pg-heading">在线请求调试</span>
+      <div class="pg-presets" role="group" aria-label="快捷端点">
+        {endpoints.map(({ label, url }, i) => (
+          <button
+            type="button"
+            class="pg-preset"
+            data-preset-url={url}
+            aria-pressed={i === 0 ? "true" : "false"}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="pg-request-bar">
+      <span class="pg-method">GET</span>
+      <input
+        type="url"
+        class="pg-endpoint-input"
+        data-field="endpoint"
+        value="https://v1.hitokoto.cn"
+        aria-label="接口基础地址"
+        placeholder="https://v1.hitokoto.cn"
+        spellcheck="false"
+      />
+      <button type="button" class="pg-send-btn" data-action="send">
+        <span class="pg-send-label">发送请求</span>
+      </button>
+    </div>
+
+    <div class="pg-body">
+      <div class="pg-section">
+        <div class="pg-label-row">
+          <span class="pg-label">
+            句子类型 <code>c</code>
+          </span>
+          <span class="pg-meta-note" data-role="cat-hint">
+            未勾选时从全部分类随机抽取
+          </span>
+          <button type="button" class="pg-link-btn" data-action="clear-cats">
+            重置
+          </button>
+        </div>
+        <div class="pg-chips" role="group" aria-label="句子类型多选">
+          {categories.map(({ key, label }) => (
+            <button
+              type="button"
+              class="pg-chip"
+              data-cat={key}
+              data-cat-label={label}
+              aria-pressed="false"
+            >
+              <span class="pg-chip-key">{key}</span>
+              <span>{label}</span>
+              <span class="pg-chip-weight" data-role="chip-weight" hidden></span>
+            </button>
+          ))}
+        </div>
+
+        <details class="pg-weights" data-role="weights-details">
+          <summary class="pg-weights__summary">
+            <span>分类加权（高级）</span>
+            <span class="pg-weights__desc" data-role="weights-summary-note">
+              按重复传参调整各分类抽取概率
+            </span>
+          </summary>
+          <div class="pg-weights__panel" data-role="weights-panel">
+            <p class="pg-weights__empty">请先在上方勾选至少 1 个句子类型，再调整各分类权重。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="pg-grid">
+        <div class="pg-field">
+          <span class="pg-label">
+            返回编码 <code>encode</code>
+          </span>
+          <div class="pg-segment" role="group" aria-label="返回编码">
+            <button type="button" data-encode="json" aria-pressed="true">
+              json
+            </button>
+            <button type="button" data-encode="text" aria-pressed="false">
+              text
+            </button>
+            <button type="button" data-encode="js" aria-pressed="false">
+              js
+            </button>
+          </div>
+        </div>
+
+        <div class="pg-field">
+          <span class="pg-label">
+            字符集 <code>charset</code>
+          </span>
+          <div class="pg-segment" role="group" aria-label="字符集">
+            <button type="button" data-charset="utf-8" aria-pressed="true">
+              utf-8
+            </button>
+            <button type="button" data-charset="gbk" aria-pressed="false">
+              gbk
+            </button>
+          </div>
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-min-length">
+            最小长度 <code>min_length</code>
+          </label>
+          <input
+            id="pg-min-length"
+            type="number"
+            class="pg-input"
+            data-field="min_length"
+            min="0"
+            max="1000"
+            value="0"
+          />
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-max-length">
+            最大长度 <code>max_length</code>
+          </label>
+          <input
+            id="pg-max-length"
+            type="number"
+            class="pg-input"
+            data-field="max_length"
+            min="0"
+            max="1000"
+            value="30"
+          />
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-callback">
+            JSONP 回调 <code>callback</code>
+          </label>
+          <input
+            id="pg-callback"
+            type="text"
+            class="pg-input"
+            data-field="callback"
+            placeholder="留空禁用，如 moe"
+            spellcheck="false"
+          />
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-select">
+            CSS 选择器 <code>select</code>
+          </label>
+          <input
+            id="pg-select"
+            type="text"
+            class="pg-input"
+            data-field="select"
+            placeholder=".hitokoto（encode=js 时生效）"
+            spellcheck="false"
+          />
+        </div>
+      </div>
+
+      <p class="pg-warning" data-role="validation-msg" hidden></p>
+
+      <div class="pg-url-bar">
+        <span class="pg-url-tag">URL</span>
+        <code class="pg-url-text" data-role="url-preview">
+          https://v1.hitokoto.cn/
+        </code>
+        <button type="button" class="pg-quiet-btn" data-action="copy-url">
+          复制 URL
+        </button>
+      </div>
+
+      <div class="pg-code-panel">
+        <div class="pg-panel-bar">
+          <div class="pg-tabs" role="tablist" aria-label="生成调用代码">
+            {snippets.map(({ id, label }, i) => (
+              <button
+                type="button"
+                role="tab"
+                class="pg-tab"
+                data-lang-tab={id}
+                aria-selected={i === 0 ? "true" : "false"}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" class="pg-quiet-btn" data-action="copy-snippet">
+            复制代码
+          </button>
+        </div>
+        <div class="pg-shiki-host" data-role="snippet-host" data-highlighted="false">
+          <pre class="pg-fallback-pre"><code data-role="snippet-code"></code></pre>
+        </div>
+      </div>
+
+      <div class="pg-response-panel" data-role="response-panel" data-state="idle">
+        <div class="pg-panel-bar">
+          <span class="pg-panel-title">响应</span>
+          <div class="pg-meta" data-role="response-meta">
+            <span class="pg-meta-idle">点击「发送请求」拉取实时响应</span>
+          </div>
+        </div>
+
+        <div class="pg-quote-preview" data-role="quote-card" hidden>
+          <p class="pg-quote-text" data-role="quote-text"></p>
+          <div class="pg-quote-foot">
+            <span data-role="quote-from"></span>
+            <a
+              class="pg-quote-link"
+              data-role="quote-link"
+              href="https://hitokoto.cn/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              主站详情 ↗
+            </a>
+          </div>
+        </div>
+
+        <div
+          class="pg-shiki-host pg-shiki-host--response"
+          data-role="response-host"
+          data-highlighted="false"
+          hidden
+        >
+          <pre class="pg-fallback-pre" data-role="response-body"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</hitokoto-playground>
+
+<script>
+  import type { HighlightLang } from "../lib/playground-shiki";
+
+  type SnippetLang = "curl" | "fetch" | "python" | "go" | "rust";
+
+  interface PlaygroundState {
+    endpoint: string;
+    catWeights: Map<string, number>;
+    encode: "json" | "text" | "js";
+    charset: "utf-8" | "gbk";
+    minLength: string;
+    maxLength: string;
+    callback: string;
+    select: string;
+    lang: SnippetLang;
+  }
+
+  const MAX_WEIGHT = 5;
+  const snippetToShiki: Record<SnippetLang, HighlightLang> = {
+    curl: "bash",
+    fetch: "js",
+    python: "python",
+    go: "go",
+    rust: "rust",
+  };
+
+  let shikiModulePromise: Promise<typeof import("../lib/playground-shiki")> | undefined;
+  function loadShiki() {
+    if (!shikiModulePromise) {
+      shikiModulePromise = import("../lib/playground-shiki");
+    }
+    return shikiModulePromise;
+  }
+
+  function escapeShellSingle(str: string): string {
+    return str.replaceAll("'", "'\\''");
+  }
+
+  function collectQueryPairs(state: PlaygroundState): Array<[string, string]> {
+    const pairs: Array<[string, string]> = [];
+    for (const [cat, weight] of state.catWeights) {
+      for (let i = 0; i < weight; i++) {
+        pairs.push(["c", cat]);
+      }
+    }
+    if (state.encode !== "json") pairs.push(["encode", state.encode]);
+    if (state.charset !== "utf-8") pairs.push(["charset", state.charset]);
+    const min = Number.parseInt(state.minLength, 10);
+    const max = Number.parseInt(state.maxLength, 10);
+    if (!Number.isNaN(min) && min > 0) pairs.push(["min_length", String(min)]);
+    if (!Number.isNaN(max) && max !== 30) pairs.push(["max_length", String(max)]);
+    const cb = state.callback.trim();
+    if (cb) pairs.push(["callback", cb]);
+    const sel = state.select.trim();
+    if (state.encode === "js" && sel && sel !== ".hitokoto") {
+      pairs.push(["select", sel]);
+    }
+    return pairs;
+  }
+
+  function buildUrl(state: PlaygroundState): {
+    url: string;
+    baseHref: string;
+    pairs: Array<[string, string]>;
+    warning: string;
+  } {
+    const rawEndpoint = state.endpoint.trim() || "https://v1.hitokoto.cn";
+    const pairs = collectQueryPairs(state);
+    let base: URL;
+    try {
+      base = new URL(rawEndpoint);
+    } catch {
+      return {
+        url: rawEndpoint,
+        baseHref: rawEndpoint,
+        pairs,
+        warning: "请输入以 http:// 或 https:// 开头的合法基础地址。",
+      };
+    }
+    if (base.protocol !== "http:" && base.protocol !== "https:") {
+      return {
+        url: rawEndpoint,
+        baseHref: rawEndpoint,
+        pairs,
+        warning: "仅支持 http:// 或 https:// 协议。",
+      };
+    }
+
+    const params = new URLSearchParams();
+    for (const [k, v] of pairs) {
+      params.append(k, v);
+    }
+
+    const min = Number.parseInt(state.minLength, 10);
+    const max = Number.parseInt(state.maxLength, 10);
+    const warnings: string[] = [];
+    if (!Number.isNaN(min) && !Number.isNaN(max) && max < min) {
+      warnings.push("max_length 小于 min_length 时，服务端将返回 HTTP 400。");
+    }
+    if (base.protocol === "http:" && location.protocol === "https:") {
+      warnings.push("当前页面为 HTTPS，浏览器可能拦截对 http:// 端点的请求。");
+    }
+
+    const normalized = new URL("/", base);
+    const query = params.toString();
+    const url = query ? `${normalized.href}?${query}` : normalized.href;
+    return { url, baseHref: normalized.href, pairs, warning: warnings.join(" ") };
+  }
+
+  function renderSnippet(
+    lang: SnippetLang,
+    url: string,
+    baseHref: string,
+    pairs: Array<[string, string]>,
+    state: PlaygroundState,
+  ): string {
+    const isJson = state.encode === "json" && !state.callback.trim();
+    switch (lang) {
+      case "curl":
+        return `curl -fsS '${escapeShellSingle(url)}'`;
+      case "fetch":
+        if (isJson) {
+          return [
+            `const res = await fetch(${JSON.stringify(url)});`,
+            `if (!res.ok) throw new Error(\`HTTP \${res.status}\`);`,
+            `const data = await res.json();`,
+            `console.log(data.hitokoto, "——", data.from);`,
+          ].join("\n");
+        }
+        return [
+          `const res = await fetch(${JSON.stringify(url)});`,
+          `if (!res.ok) throw new Error(\`HTTP \${res.status}\`);`,
+          `console.log(await res.text());`,
+        ].join("\n");
+      case "python": {
+        const pyParams = pairs
+          .map(([k, v]) => `(${JSON.stringify(k)}, ${JSON.stringify(v)})`)
+          .join(", ");
+        const call =
+          pairs.length > 0
+            ? `resp = httpx.get(${JSON.stringify(baseHref)}, params=[${pyParams}], timeout=5.0)`
+            : `resp = httpx.get(${JSON.stringify(baseHref)}, timeout=5.0)`;
+        return [
+          `import httpx`,
+          ``,
+          call,
+          `resp.raise_for_status()`,
+          isJson
+            ? `data = resp.json()\nprint(f"{data['hitokoto']} —— {data['from']}")`
+            : `print(resp.text)`,
+        ].join("\n");
+      }
+      case "go":
+        return [
+          `package main`,
+          ``,
+          `import (`,
+          `  "fmt"`,
+          `  "io"`,
+          `  "net/http"`,
+          `  "time"`,
+          `)`,
+          ``,
+          `func main() {`,
+          `  client := &http.Client{Timeout: 5 * time.Second}`,
+          `  resp, err := client.Get(${JSON.stringify(url)})`,
+          `  if err != nil {`,
+          `    panic(err)`,
+          `  }`,
+          `  defer resp.Body.Close()`,
+          `  body, _ := io.ReadAll(resp.Body)`,
+          `  fmt.Println(string(body))`,
+          `}`,
+        ].join("\n");
+      case "rust": {
+        const queryChain =
+          pairs.length > 0
+            ? `    .query(&[${pairs.map(([k, v]) => `(${JSON.stringify(k)}, ${JSON.stringify(v)})`).join(", ")}])\n`
+            : "";
+        return [
+          `let body = reqwest::Client::new()`,
+          `    .get(${JSON.stringify(baseHref)})`,
+          `${queryChain}    .timeout(std::time::Duration::from_secs(5))`,
+          `    .send()`,
+          `    .await?`,
+          `    .error_for_status()?`,
+          `    .text()`,
+          `    .await?;`,
+          `println!("{body}");`,
+        ].join("\n");
+      }
+    }
+  }
+
+  class HitokotoPlayground extends HTMLElement {
+    #listeners?: AbortController;
+    #activeRequest?: AbortController;
+    #io?: IntersectionObserver;
+    #snippetToken = 0;
+    #responseToken = 0;
+    #shikiReady = false;
+    #catLabels = new Map<string, string>();
+    #state: PlaygroundState = {
+      endpoint: "https://v1.hitokoto.cn",
+      catWeights: new Map<string, number>(),
+      encode: "json",
+      charset: "utf-8",
+      minLength: "0",
+      maxLength: "30",
+      callback: "",
+      select: "",
+      lang: "curl",
+    };
+
+    connectedCallback() {
+      this.#listeners?.abort();
+      this.#io?.disconnect();
+      const ac = new AbortController();
+      this.#listeners = ac;
+      const { signal } = ac;
+
+      this.#catLabels.clear();
+      this.querySelectorAll<HTMLButtonElement>("[data-cat]").forEach((btn) => {
+        if (btn.dataset.cat) {
+          this.#catLabels.set(btn.dataset.cat, btn.dataset.catLabel || btn.dataset.cat);
+        }
+      });
+
+      const endpointInput = this.querySelector<HTMLInputElement>('[data-field="endpoint"]');
+      const minInput = this.querySelector<HTMLInputElement>('[data-field="min_length"]');
+      const maxInput = this.querySelector<HTMLInputElement>('[data-field="max_length"]');
+      const callbackInput = this.querySelector<HTMLInputElement>('[data-field="callback"]');
+      const selectInput = this.querySelector<HTMLInputElement>('[data-field="select"]');
+
+      const renderWeightsPanel = () => {
+        const panel = this.querySelector<HTMLElement>('[data-role="weights-panel"]');
+        const note = this.querySelector<HTMLElement>('[data-role="weights-summary-note"]');
+        if (!panel) return;
+
+        const entries = [...this.#state.catWeights.entries()];
+        const totalVotes = entries.reduce((sum, [, w]) => sum + w, 0);
+        const hasWeighted = entries.some(([, w]) => w > 1);
+
+        if (note) {
+          note.textContent = hasWeighted
+            ? `已加权（共 ${totalVotes} 票）`
+            : "按重复传参调整各分类抽取概率";
+        }
+
+        this.querySelectorAll<HTMLButtonElement>("[data-cat]").forEach((btn) => {
+          const key = btn.dataset.cat || "";
+          const w = this.#state.catWeights.get(key) || 0;
+          const badge = btn.querySelector<HTMLElement>('[data-role="chip-weight"]');
+          if (badge) {
+            badge.textContent = `×${w}`;
+            badge.hidden = w <= 1;
+          }
+        });
+
+        panel.replaceChildren();
+        if (entries.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "pg-weights__empty";
+          empty.textContent = "请先在上方勾选至少 1 个句子类型，再调整各分类权重。";
+          panel.append(empty);
+          return;
+        }
+
+        const list = document.createElement("div");
+        list.className = "pg-weight-rows";
+        for (const [key, weight] of entries) {
+          const row = document.createElement("div");
+          row.className = "pg-weight-row";
+
+          const info = document.createElement("span");
+          info.className = "pg-weight-info";
+          const codeEl = document.createElement("code");
+          codeEl.textContent = key;
+          const nameEl = document.createElement("span");
+          nameEl.textContent = this.#catLabels.get(key) || key;
+          info.append(codeEl, nameEl);
+
+          const share = document.createElement("span");
+          share.className = "pg-weight-share";
+          share.textContent = `${weight}/${totalVotes} (${Math.round((weight / totalVotes) * 100)}%)`;
+
+          const stepper = document.createElement("div");
+          stepper.className = "pg-stepper";
+
+          const dec = document.createElement("button");
+          dec.type = "button";
+          dec.className = "pg-step-btn";
+          dec.dataset.weightDec = key;
+          dec.setAttribute("aria-label", `减少分类 ${key} 权重`);
+          dec.disabled = weight <= 1;
+          dec.textContent = "−";
+
+          const val = document.createElement("span");
+          val.className = "pg-step-val";
+          val.textContent = `×${weight}`;
+
+          const inc = document.createElement("button");
+          inc.type = "button";
+          inc.className = "pg-step-btn";
+          inc.dataset.weightInc = key;
+          inc.setAttribute("aria-label", `增加分类 ${key} 权重`);
+          inc.disabled = weight >= MAX_WEIGHT;
+          inc.textContent = "+";
+
+          stepper.append(dec, val, inc);
+          row.append(info, share, stepper);
+          list.append(row);
+        }
+        panel.append(list);
+      };
+
+      const renderSnippetBlock = (code: string, lang: SnippetLang) => {
+        const host = this.querySelector<HTMLElement>('[data-role="snippet-host"]');
+        if (!host) return;
+        const token = ++this.#snippetToken;
+
+        const writePlain = () => {
+          const pre = document.createElement("pre");
+          pre.className = "pg-fallback-pre";
+          const codeEl = document.createElement("code");
+          codeEl.dataset.role = "snippet-code";
+          codeEl.textContent = code;
+          pre.append(codeEl);
+          host.replaceChildren(pre);
+          host.dataset.highlighted = "false";
+        };
+
+        if (!this.#shikiReady) {
+          writePlain();
+          return;
+        }
+
+        void loadShiki()
+          .then(({ highlightCode }) => highlightCode(code, snippetToShiki[lang]))
+          .then((html) => {
+            if (!this.isConnected || token !== this.#snippetToken) return;
+            host.innerHTML = html;
+            const codeEl = host.querySelector("code");
+            if (codeEl) codeEl.dataset.role = "snippet-code";
+            host.dataset.highlighted = "true";
+          })
+          .catch(() => {
+            if (!this.isConnected || token !== this.#snippetToken) return;
+            writePlain();
+          });
+      };
+
+      const sync = () => {
+        const { url, baseHref, pairs, warning } = buildUrl(this.#state);
+        const preview = this.querySelector<HTMLElement>('[data-role="url-preview"]');
+        const warningEl = this.querySelector<HTMLElement>('[data-role="validation-msg"]');
+        const catHint = this.querySelector<HTMLElement>('[data-role="cat-hint"]');
+
+        if (preview) preview.textContent = url;
+        if (warningEl) {
+          warningEl.textContent = warning;
+          warningEl.hidden = !warning;
+        }
+        if (catHint) {
+          if (this.#state.catWeights.size > 0) {
+            const parts = [...this.#state.catWeights.entries()].map(([k, w]) =>
+              w > 1 ? `${k}×${w}` : k,
+            );
+            catHint.textContent = `已选 ${this.#state.catWeights.size} 类（${parts.join(", ")}）`;
+          } else {
+            catHint.textContent = "未勾选时从全部分类随机抽取";
+          }
+        }
+        if (selectInput) {
+          selectInput.disabled = this.#state.encode !== "js";
+        }
+        renderWeightsPanel();
+        const code = renderSnippet(this.#state.lang, url, baseHref, pairs, this.#state);
+        renderSnippetBlock(code, this.#state.lang);
+      };
+
+      const ensureShiki = () => {
+        if (this.#shikiReady) return;
+        this.#shikiReady = true;
+        this.#io?.disconnect();
+        this.#io = undefined;
+        sync();
+      };
+
+      if ("IntersectionObserver" in window) {
+        this.#io = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+              ensureShiki();
+            }
+          },
+          { rootMargin: "240px" },
+        );
+        this.#io.observe(this);
+      } else {
+        ensureShiki();
+      }
+
+      this.addEventListener(
+        "click",
+        (event) => {
+          const target = event.target instanceof Element ? event.target.closest("button") : null;
+          if (!target || !this.contains(target)) return;
+          ensureShiki();
+
+          if (target.dataset.presetUrl) {
+            this.#state.endpoint = target.dataset.presetUrl;
+            if (endpointInput) endpointInput.value = this.#state.endpoint;
+            this.querySelectorAll<HTMLButtonElement>("[data-preset-url]").forEach((btn) => {
+              btn.setAttribute("aria-pressed", btn === target ? "true" : "false");
+            });
+            sync();
+            return;
+          }
+
+          if (target.dataset.cat) {
+            const key = target.dataset.cat;
+            if (this.#state.catWeights.has(key)) {
+              this.#state.catWeights.delete(key);
+              target.setAttribute("aria-pressed", "false");
+            } else {
+              this.#state.catWeights.set(key, 1);
+              target.setAttribute("aria-pressed", "true");
+            }
+            sync();
+            return;
+          }
+
+          if (target.dataset.weightInc) {
+            const key = target.dataset.weightInc;
+            const cur = this.#state.catWeights.get(key) || 1;
+            this.#state.catWeights.set(key, Math.min(MAX_WEIGHT, cur + 1));
+            sync();
+            return;
+          }
+
+          if (target.dataset.weightDec) {
+            const key = target.dataset.weightDec;
+            const cur = this.#state.catWeights.get(key) || 1;
+            this.#state.catWeights.set(key, Math.max(1, cur - 1));
+            sync();
+            return;
+          }
+
+          if (target.dataset.action === "clear-cats") {
+            this.#state.catWeights.clear();
+            this.querySelectorAll<HTMLButtonElement>("[data-cat]").forEach((btn) => {
+              btn.setAttribute("aria-pressed", "false");
+            });
+            sync();
+            return;
+          }
+
+          if (target.dataset.encode) {
+            const enc = target.dataset.encode;
+            if (enc === "json" || enc === "text" || enc === "js") {
+              this.#state.encode = enc;
+              this.querySelectorAll<HTMLButtonElement>("[data-encode]").forEach((btn) => {
+                btn.setAttribute("aria-pressed", btn === target ? "true" : "false");
+              });
+              sync();
+            }
+            return;
+          }
+
+          if (target.dataset.charset) {
+            const cs = target.dataset.charset;
+            if (cs === "utf-8" || cs === "gbk") {
+              this.#state.charset = cs;
+              this.querySelectorAll<HTMLButtonElement>("[data-charset]").forEach((btn) => {
+                btn.setAttribute("aria-pressed", btn === target ? "true" : "false");
+              });
+              sync();
+            }
+            return;
+          }
+
+          if (target.dataset.langTab) {
+            const lang = target.dataset.langTab as SnippetLang;
+            this.#state.lang = lang;
+            this.querySelectorAll<HTMLButtonElement>("[data-lang-tab]").forEach((btn) => {
+              btn.setAttribute("aria-selected", btn === target ? "true" : "false");
+            });
+            sync();
+            return;
+          }
+
+          if (target.dataset.action === "copy-url") {
+            const { url } = buildUrl(this.#state);
+            void this.#copyText(url, target, "复制 URL");
+            return;
+          }
+
+          if (target.dataset.action === "copy-snippet") {
+            const { url, baseHref, pairs } = buildUrl(this.#state);
+            void this.#copyText(
+              renderSnippet(this.#state.lang, url, baseHref, pairs, this.#state),
+              target,
+              "复制代码",
+            );
+            return;
+          }
+
+          if (target.dataset.action === "send") {
+            void this.#sendRequest();
+          }
+        },
+        { signal },
+      );
+
+      endpointInput?.addEventListener(
+        "input",
+        () => {
+          ensureShiki();
+          this.#state.endpoint = endpointInput.value;
+          const trimmed = endpointInput.value.trim().replace(/\/+$/, "");
+          this.querySelectorAll<HTMLButtonElement>("[data-preset-url]").forEach((btn) => {
+            btn.setAttribute("aria-pressed", btn.dataset.presetUrl === trimmed ? "true" : "false");
+          });
+          sync();
+        },
+        { signal },
+      );
+
+      minInput?.addEventListener(
+        "input",
+        () => {
+          ensureShiki();
+          this.#state.minLength = minInput.value;
+          sync();
+        },
+        { signal },
+      );
+
+      maxInput?.addEventListener(
+        "input",
+        () => {
+          ensureShiki();
+          this.#state.maxLength = maxInput.value;
+          sync();
+        },
+        { signal },
+      );
+
+      callbackInput?.addEventListener(
+        "input",
+        () => {
+          ensureShiki();
+          this.#state.callback = callbackInput.value;
+          sync();
+        },
+        { signal },
+      );
+
+      selectInput?.addEventListener(
+        "input",
+        () => {
+          ensureShiki();
+          this.#state.select = selectInput.value;
+          sync();
+        },
+        { signal },
+      );
+
+      sync();
+    }
+
+    disconnectedCallback() {
+      this.#listeners?.abort();
+      this.#activeRequest?.abort();
+      this.#io?.disconnect();
+    }
+
+    async #copyText(text: string, button: HTMLButtonElement, idleLabel: string) {
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "已复制";
+        button.dataset.copied = "true";
+      } catch {
+        button.textContent = "复制失败";
+      }
+      window.setTimeout(() => {
+        if (!button.isConnected) return;
+        button.textContent = idleLabel;
+        delete button.dataset.copied;
+      }, 1600);
+    }
+
+    #renderResponseBody(text: string, lang: HighlightLang | null) {
+      const host = this.querySelector<HTMLElement>('[data-role="response-host"]');
+      if (!host) return;
+      host.hidden = false;
+      const token = ++this.#responseToken;
+
+      const writePlain = () => {
+        const pre = document.createElement("pre");
+        pre.className = "pg-fallback-pre";
+        pre.dataset.role = "response-body";
+        pre.textContent = text;
+        host.replaceChildren(pre);
+        host.dataset.highlighted = "false";
+      };
+
+      if (!lang) {
+        writePlain();
+        return;
+      }
+
+      writePlain();
+      void loadShiki()
+        .then(({ highlightCode }) => highlightCode(text, lang))
+        .then((html) => {
+          if (!this.isConnected || token !== this.#responseToken) return;
+          host.innerHTML = html;
+          const pre = host.querySelector("pre");
+          if (pre) pre.dataset.role = "response-body";
+          host.dataset.highlighted = "true";
+        })
+        .catch(() => {
+          if (!this.isConnected || token !== this.#responseToken) return;
+          writePlain();
+        });
+    }
+
+    async #sendRequest() {
+      const { url } = buildUrl(this.#state);
+      const sendBtn = this.querySelector<HTMLButtonElement>('[data-action="send"]');
+      const sendLabel = sendBtn?.querySelector<HTMLElement>(".pg-send-label");
+      const panel = this.querySelector<HTMLElement>('[data-role="response-panel"]');
+      const meta = this.querySelector<HTMLElement>('[data-role="response-meta"]');
+      const quoteCard = this.querySelector<HTMLElement>('[data-role="quote-card"]');
+      const quoteText = this.querySelector<HTMLElement>('[data-role="quote-text"]');
+      const quoteFrom = this.querySelector<HTMLElement>('[data-role="quote-from"]');
+      const quoteLink = this.querySelector<HTMLAnchorElement>('[data-role="quote-link"]');
+
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(url);
+        if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+          throw new Error("invalid protocol");
+        }
+      } catch {
+        if (panel) panel.dataset.state = "error";
+        if (meta) {
+          const pill = document.createElement("span");
+          pill.className = "pg-pill pg-pill--err";
+          pill.textContent = "地址无效";
+          meta.replaceChildren(pill);
+        }
+        if (quoteCard) quoteCard.hidden = true;
+        this.#renderResponseBody("请先输入合法的 http:// 或 https:// 接口地址。", null);
+        return;
+      }
+
+      this.#activeRequest?.abort();
+      const controller = new AbortController();
+      this.#activeRequest = controller;
+      const timer = window.setTimeout(() => controller.abort("timeout"), 8000);
+
+      if (sendBtn) sendBtn.disabled = true;
+      if (sendLabel) sendLabel.textContent = "请求中…";
+      if (panel) panel.dataset.state = "loading";
+      if (meta) {
+        const loadingText = document.createElement("span");
+        loadingText.className = "pg-meta-idle";
+        loadingText.textContent = `正在请求 ${parsedUrl.host}…`;
+        meta.replaceChildren(loadingText);
+      }
+
+      const started = performance.now();
+      try {
+        const response = await fetch(parsedUrl.href, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const elapsed = Math.round(performance.now() - started);
+        const contentType = response.headers.get("content-type") || "unknown";
+        const requestId = response.headers.get("x-request-id");
+        const buffer = await response.arrayBuffer();
+
+        let decoded: string;
+        if (contentType.toLowerCase().includes("gbk")) {
+          try {
+            decoded = new TextDecoder("gbk").decode(buffer);
+          } catch {
+            decoded = new TextDecoder("utf-8").decode(buffer);
+          }
+        } else {
+          decoded = new TextDecoder("utf-8").decode(buffer);
+        }
+
+        let formatted = decoded;
+        let parsedJson: Record<string, unknown> | null = null;
+        let responseLang: HighlightLang | null = null;
+        const lowerType = contentType.toLowerCase();
+        if (lowerType.includes("application/json")) {
+          responseLang = "json";
+          try {
+            const obj = JSON.parse(decoded) as Record<string, unknown>;
+            formatted = JSON.stringify(obj, null, 2);
+            if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+              parsedJson = obj;
+            }
+          } catch {
+            responseLang = null;
+          }
+        } else if (lowerType.includes("javascript")) {
+          responseLang = "js";
+        }
+
+        if (!this.isConnected) return;
+        const okClass =
+          response.status >= 200 && response.status < 300
+            ? "pg-pill--ok"
+            : response.status >= 400 && response.status < 500
+              ? "pg-pill--warn"
+              : "pg-pill--err";
+
+        if (panel) panel.dataset.state = response.ok ? "ok" : "error";
+        if (meta) {
+          meta.replaceChildren();
+          const pills: Array<{ text: string; cls: string }> = [
+            { text: `${response.status} ${response.statusText || ""}`.trim(), cls: okClass },
+            { text: `${elapsed} ms`, cls: "pg-pill--muted" },
+            { text: contentType.split(";")[0].trim(), cls: "pg-pill--muted" },
+          ];
+          if (requestId) {
+            pills.push({ text: `ID ${requestId.slice(0, 8)}`, cls: "pg-pill--muted" });
+          }
+          for (const { text, cls } of pills) {
+            const span = document.createElement("span");
+            span.className = `pg-pill ${cls}`;
+            span.textContent = text;
+            meta.append(span);
+          }
+        }
+
+        if (
+          parsedJson &&
+          typeof parsedJson.hitokoto === "string" &&
+          quoteCard &&
+          quoteText &&
+          quoteFrom &&
+          quoteLink
+        ) {
+          quoteText.textContent = `「${parsedJson.hitokoto}」`;
+          const from = typeof parsedJson.from === "string" ? parsedJson.from : "";
+          const fromWho = typeof parsedJson.from_who === "string" ? parsedJson.from_who : "";
+          quoteFrom.textContent = [fromWho, from ? `《${from}》` : ""].filter(Boolean).join(" · ");
+          if (typeof parsedJson.uuid === "string" && parsedJson.uuid) {
+            quoteLink.href = `https://hitokoto.cn/?uuid=${encodeURIComponent(parsedJson.uuid)}`;
+            quoteLink.hidden = false;
+          } else {
+            quoteLink.hidden = true;
+          }
+          quoteCard.hidden = false;
+        } else if (quoteCard) {
+          quoteCard.hidden = true;
+        }
+
+        this.#renderResponseBody(formatted, responseLang);
+      } catch (error) {
+        if (!this.isConnected) return;
+        const elapsed = Math.round(performance.now() - started);
+        const isTimeout =
+          controller.signal.aborted &&
+          (controller.signal.reason === "timeout" ||
+            (error instanceof DOMException && error.name === "AbortError"));
+        if (panel) panel.dataset.state = "error";
+        if (quoteCard) quoteCard.hidden = true;
+        if (meta) {
+          meta.replaceChildren();
+          const pill = document.createElement("span");
+          pill.className = "pg-pill pg-pill--err";
+          pill.textContent = isTimeout ? "超时 (8s)" : "请求失败";
+          const timePill = document.createElement("span");
+          timePill.className = "pg-pill pg-pill--muted";
+          timePill.textContent = `${elapsed} ms`;
+          meta.append(pill, timePill);
+        }
+        this.#renderResponseBody(
+          isTimeout
+            ? "请求超过 8 秒未响应，请检查网络连接或目标实例状态后重试。"
+            : `无法连接 ${parsedUrl.origin}。请检查目标服务是否已启动、是否允许跨域（CORS），或在 HTTPS 页面下避免直接请求未加密的 HTTP 地址。`,
+          null,
+        );
+      } finally {
+        window.clearTimeout(timer);
+        if (this.#activeRequest === controller) this.#activeRequest = undefined;
+        if (sendBtn) sendBtn.disabled = false;
+        if (sendLabel) sendLabel.textContent = "发送请求";
+      }
+    }
+  }
+
+  if (!customElements.get("hitokoto-playground")) {
+    customElements.define("hitokoto-playground", HitokotoPlayground);
+  }
+</script>
+
+<style>
+  hitokoto-playground {
+    display: block;
+    margin-block: 1.25rem 1.75rem;
+  }
+
+  .pg-root {
+    border-radius: 0.625rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg);
+    overflow: hidden;
+  }
+
+  .pg-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .pg-heading {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .pg-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .pg-preset {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    border-radius: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .pg-preset:hover {
+    color: var(--sl-color-white);
+  }
+
+  .pg-preset[aria-pressed="true"] {
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg);
+    border-color: var(--sl-color-hairline-light);
+  }
+
+  .pg-request-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
+  }
+
+  .pg-method {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.55rem;
+    border-radius: 0.375rem;
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #2f9e6b;
+    background: color-mix(in srgb, #2f9e6b 12%, transparent);
+    border: 1px solid color-mix(in srgb, #2f9e6b 25%, transparent);
+  }
+
+  .pg-endpoint-input,
+  .pg-input {
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    border-radius: 0.375rem;
+    padding: 0.42rem 0.65rem;
+    font-size: 0.825rem;
+    line-height: 1.4;
+    min-width: 0;
+    transition: border-color 0.15s ease;
+  }
+
+  .pg-endpoint-input {
+    flex: 1 1 13rem;
+    font-family: var(--__sl-font-mono);
+  }
+
+  .pg-endpoint-input:focus,
+  .pg-input:focus {
+    outline: none;
+    border-color: var(--sl-color-accent);
+  }
+
+  .pg-input:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .pg-send-btn {
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 0.375rem;
+    padding: 0.42rem 0.95rem;
+    font-size: 0.825rem;
+    font-weight: 600;
+    color: var(--sl-color-text-invert);
+    background: var(--sl-color-accent);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.15s ease;
+  }
+
+  :global(:root[data-theme="light"]) .pg-send-btn {
+    color: #fff;
+  }
+
+  .pg-send-btn:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  .pg-send-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .pg-body {
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .pg-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .pg-label-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .pg-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+  }
+
+  .pg-label code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+    background: transparent;
+    padding: 0;
+  }
+
+  .pg-meta-note {
+    font-size: 0.74rem;
+    color: var(--sl-color-gray-3);
+    margin-inline-end: auto;
+  }
+
+  .pg-link-btn {
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font-size: 0.74rem;
+    padding: 0.1rem 0.2rem;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .pg-link-btn:hover {
+    color: var(--sl-color-text-accent);
+  }
+
+  .pg-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .pg-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    border-radius: 0.375rem;
+    padding: 0.24rem 0.5rem;
+    font-size: 0.775rem;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .pg-chip-key {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-chip-weight {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--sl-color-text-accent);
+    margin-inline-start: 0.1rem;
+  }
+
+  .pg-chip:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+
+  .pg-chip[aria-pressed="true"] {
+    border-color: var(--sl-color-accent);
+    background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+    color: var(--sl-color-white);
+  }
+
+  .pg-chip[aria-pressed="true"] .pg-chip-key {
+    color: var(--sl-color-text-accent);
+  }
+
+  /* Default-collapsed category weighting disclosure */
+  .pg-weights {
+    margin-top: 0.2rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.45rem;
+    background: var(--sl-color-bg-nav);
+  }
+
+  .pg-weights__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.775rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+  }
+
+  .pg-weights__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .pg-weights__summary::before {
+    content: "▸";
+    margin-inline-end: 0.35rem;
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+    display: inline-block;
+    transition: transform 0.15s ease;
+  }
+
+  .pg-weights[open] > .pg-weights__summary::before {
+    transform: rotate(90deg);
+  }
+
+  .pg-weights__summary > span:first-child {
+    margin-inline-end: auto;
+  }
+
+  .pg-weights__desc {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-weights__panel {
+    border-top: 1px solid var(--sl-color-hairline);
+    padding: 0.6rem 0.7rem;
+  }
+
+  .pg-weights__panel :global(.pg-weights__empty) {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-weights__panel :global(.pg-weight-rows) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 0.85rem;
+  }
+
+  @media (max-width: 38rem) {
+    .pg-weights__panel :global(.pg-weight-rows) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .pg-weights__panel :global(.pg-weight-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  .pg-weights__panel :global(.pg-weight-info) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--sl-color-white);
+    min-width: 4.5rem;
+  }
+
+  .pg-weights__panel :global(.pg-weight-info code) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.74rem;
+    color: var(--sl-color-text-accent);
+  }
+
+  .pg-weights__panel :global(.pg-weight-share) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+    margin-inline-end: auto;
+  }
+
+  .pg-weights__panel :global(.pg-stepper) {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.35rem;
+    background: var(--sl-color-bg);
+    overflow: hidden;
+  }
+
+  .pg-weights__panel :global(.pg-step-btn) {
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-1);
+    width: 1.5rem;
+    height: 1.45rem;
+    font-size: 0.82rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .pg-weights__panel :global(.pg-step-btn:hover:not(:disabled)) {
+    background: var(--sl-color-gray-6);
+  }
+
+  .pg-weights__panel :global(.pg-step-btn:disabled) {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .pg-weights__panel :global(.pg-step-val) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.73rem;
+    min-width: 1.9rem;
+    text-align: center;
+    color: var(--sl-color-white);
+    border-inline: 1px solid var(--sl-color-hairline);
+  }
+
+  .pg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem 0.85rem;
+  }
+
+  @media (max-width: 36rem) {
+    .pg-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .pg-send-btn {
+      width: 100%;
+    }
+  }
+
+  .pg-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .pg-segment {
+    display: inline-flex;
+    padding: 0.16rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+    gap: 0.16rem;
+  }
+
+  .pg-segment button {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font-family: var(--__sl-font-mono);
+    font-size: 0.76rem;
+    padding: 0.28rem 0.45rem;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .pg-segment button[aria-pressed="true"] {
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  }
+
+  .pg-warning {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #d99326;
+    border-inline-start: 2px solid #d99326;
+    padding: 0.25rem 0.65rem;
+  }
+
+  .pg-url-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.48rem 0.7rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+  }
+
+  .pg-url-tag {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-url-text {
+    flex: 1 1 12rem;
+    font-family: var(--__sl-font-mono);
+    font-size: 0.79rem;
+    color: var(--sl-color-white);
+    overflow-wrap: anywhere;
+    background: transparent;
+    padding: 0;
+  }
+
+  .pg-quiet-btn {
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    border-radius: 0.35rem;
+    padding: 0.22rem 0.55rem;
+    font-size: 0.73rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .pg-quiet-btn:hover,
+  .pg-quiet-btn[data-copied="true"] {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-text-accent);
+  }
+
+  .pg-code-panel,
+  .pg-response-panel {
+    border-radius: 0.5rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--ec-codeBg, #171724);
+    overflow: hidden;
+  }
+
+  :global(:root[data-theme="light"]) .pg-code-panel,
+  :global(:root[data-theme="light"]) .pg-response-panel {
+    background: #f8f8fc;
+  }
+
+  .pg-panel-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.38rem 0.65rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .pg-panel-title {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+  }
+
+  .pg-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem;
+  }
+
+  .pg-tab {
+    position: relative;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font-size: 0.76rem;
+    font-weight: 500;
+    padding: 0.28rem 0.55rem;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .pg-tab:hover {
+    color: var(--sl-color-white);
+  }
+
+  .pg-tab[aria-selected="true"] {
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+
+  :global(:root[data-theme="light"]) .pg-tab[aria-selected="true"] {
+    color: var(--sl-color-text-accent);
+  }
+
+  .pg-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0.4rem;
+    inset-block-end: -0.39rem;
+    height: 2px;
+    background: var(--sl-color-accent);
+  }
+
+  /* Shiki dual-theme token rendering */
+  .pg-shiki-host :global(pre.shiki),
+  .pg-fallback-pre {
+    margin: 0;
+    padding: 0.8rem 0.95rem;
+    font-family: var(--__sl-font-mono);
+    font-size: 0.8rem;
+    line-height: 1.62;
+    background: transparent !important;
+    overflow-x: auto;
+    white-space: pre;
+    max-height: 18rem;
+  }
+
+  .pg-shiki-host :global(pre.shiki code) {
+    font-family: inherit;
+    background: transparent;
+    padding: 0;
+  }
+
+  .pg-shiki-host :global(pre.shiki span) {
+    color: var(--shiki-dark);
+  }
+
+  :global(:root[data-theme="light"]) .pg-shiki-host :global(pre.shiki span) {
+    color: var(--shiki-light);
+  }
+
+  .pg-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .pg-meta :global(.pg-meta-idle) {
+    font-size: 0.73rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-meta :global(.pg-pill) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.12rem 0.42rem;
+    border-radius: 0.3rem;
+  }
+
+  .pg-meta :global(.pg-pill--ok) {
+    color: #2f9e6b;
+    background: color-mix(in srgb, #2f9e6b 12%, transparent);
+  }
+
+  .pg-meta :global(.pg-pill--warn) {
+    color: #d99326;
+    background: color-mix(in srgb, #d99326 14%, transparent);
+  }
+
+  .pg-meta :global(.pg-pill--err) {
+    color: #e05263;
+    background: color-mix(in srgb, #e05263 14%, transparent);
+  }
+
+  .pg-meta :global(.pg-pill--muted) {
+    color: var(--sl-color-gray-3);
+    background: var(--sl-color-gray-6);
+  }
+
+  .pg-quote-preview {
+    padding: 0.75rem 0.95rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .pg-quote-text {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: var(--sl-color-white);
+    line-height: 1.6;
+  }
+
+  .pg-quote-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.77rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-quote-link {
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+  }
+
+  .pg-quote-link:hover {
+    text-decoration: underline;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pg-preset,
+    .pg-endpoint-input,
+    .pg-input,
+    .pg-send-btn,
+    .pg-chip,
+    .pg-segment button,
+    .pg-quiet-btn,
+    .pg-tab,
+    .pg-weights__summary::before {
+      transition: none;
+    }
+  }
+</style>
