@@ -330,7 +330,7 @@ export default {
 
 ### 模式 B：纯边缘无状态场景的权衡
 
-若完全不希望维护源站服务器，可利用定时任务（如 GitHub Actions）拉取公开的 [sentences-bundle](https://sentences-bundle.hitokoto.cn) JSON 文件并写入 Cloudflare KV / R2 或直接打包进 Worker，由 Worker 按分类与长度在内存中抽取返回。但该方式需自行权衡以下差异：
+若完全不希望维护源站服务器，可利用定时任务（如 GitHub Actions）拉取公开的 [sentences-bundle](https://sentences-bundle.hitokoto.cn) JSON 文件（数据结构详见 [语句包总览](/bundle/)，亦可在构建脚本中使用 [`@hitokoto/bundle-parser`](/bundle/parser/#typescript--javascripthitokotobundle-parser) 流式读取与校验）并写入 Cloudflare KV / R2 或直接打包进 Worker，由 Worker 按分类与长度在内存中抽取返回。但该方式需自行权衡以下差异：
 
 - 不具备服务端原生的 `/status` 秒级滑窗统计与 `redb` 持久化。
 - 若需支持 `charset=gbk`、`encode=js`、`callback` 与完整边界兼容行为，需在 Worker 中额外自行实现。

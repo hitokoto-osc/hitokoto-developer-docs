@@ -1,0 +1,431 @@
+---
+title: 解析器使用指南
+description: 使用官方低内存流式解析器 @hitokoto/bundle-parser（TypeScript / JavaScript）与 hitokoto-bundle-parser（Rust）安全读取并校验一言语句包。
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import ParamField from "../../../components/ParamField.astro";
+import ParamList from "../../../components/ParamList.astro";
+
+为了避免消费端将整个语句库一次性载入内存或手写容易出错的路径与哈希校验逻辑，[`hitokoto-osc/sentence-generator`](https://github.com/hitokoto-osc/sentence-generator) 仓库在同一份共享协议定义（`hitokoto-bundle-schema`）之上维护了 **TypeScript** 与 **Rust** 两套官方流式解析器（均采用 **Apache-2.0** 开源许可）：
+
+| 实现                                                        | 运行时 / 形态                                             | 分发方式                                                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **`@hitokoto/bundle-parser`**                               | 纯 TypeScript / ESM（兼支持 CJS `require`），零运行时依赖 | [npm](https://www.npmjs.com/package/@hitokoto/bundle-parser)（Node.js 24+ / Bun 1.4.5+）         |
+| **`hitokoto-bundle-parser`** + **`hitokoto-bundle-schema`** | Rust 异步流式（`fs` / `http`）与 sans-I/O 同步核心        | [crates.io](https://crates.io/crates/hitokoto-bundle-parser)（Rust 1.100+ / `edition = "2024"`） |
+
+## 共同设计契约与安全语义
+
+两套解析器共享完全一致的协议与安全边界，集成前请务必了解以下四点：
+
+1. **按需打开与有界内存**：打开语句包仅读取轻量的 `version.json`；`categories()` 按需加载分类表；每次调用 `sentences(key)` 都打开独立流逐条解码，不做隐式缓存、自动重试或磁盘写入。顺序处理各个分类即可将峰值内存稳定在几十 KiB 级别。
+2. **仅接受稳定版 `1.0.x` 协议**：解析器校验 `protocol_version` 为稳定语义化版本 `1.0.x`，拒绝预发布版本以及更高次/主版本；读取分类文件时严格按照清单中的 `path`（而非用 `key` 猜测路径），并拒绝含 `..`、绝对路径、反斜杠或驱动器冒号的越界路径。
+3. **EOF 校验与暂定记录（Provisional Records）**：完整性校验（`size` 与标准 Base64 `sha256`）作用在 HTTP 解压后的原始 JSON 字节上，**只有在完整读到文件末尾（EOF）后才能确认文件未被截断或篡改**。流结束之前产出的所有句子均应视为暂定数据——事务式消费者必须等待流正常结束后再原子提交（提前 `break` 不会校验剩余字节）。
+4. **远端固定版本模板**：从远端拉取时，建议将 `index` 指向实时 `version.json`（如 `https://sentences-bundle.hitokoto.cn/version.json`），同时为数据文件传入带 `{bundle_version}` 占位符的不可变模板（如 `https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/`），防止跨版本混读。HTTP 来源禁用内嵌凭据 URL（`userinfo`）与非 `http/https` 跳转，并默认启用 `gzip` 压缩。
+
+## TypeScript / JavaScript（`@hitokoto/bundle-parser`）
+
+`@hitokoto/bundle-parser` 是纯 TypeScript 编写的零依赖流式解析器，无原生二进制与 WASM，原生支持 **Node.js 24+** 与 **Bun 1.4.5+**，同时提供完整的 TypeScript 类型与 JSON Schema。
+
+### 安装
+
+<Tabs>
+
+<TabItem label="pnpm">
+
+```shell frame="none"
+pnpm add @hitokoto/bundle-parser
+```
+
+</TabItem>
+
+<TabItem label="npm">
+
+```shell frame="none"
+npm install @hitokoto/bundle-parser
+```
+
+</TabItem>
+
+<TabItem label="bun">
+
+```shell frame="none"
+bun add @hitokoto/bundle-parser
+```
+
+</TabItem>
+
+</Tabs>
+
+### 快速上手
+
+<Tabs>
+
+<TabItem label="远端 CDN（推荐）">
+
+```ts
+import { openBundle, ParseError } from "@hitokoto/bundle-parser";
+
+const bundle = await openBundle({
+  index: "https://sentences-bundle.hitokoto.cn/version.json",
+  files: "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/",
+});
+
+console.log("bundle version:", bundle.version.bundle_version);
+const categories = await bundle.categories();
+console.log("categories:", categories.map((c) => `${c.key}:${c.name}`).join(", "));
+
+// 事务式消费：先收集/写入临时槽位，待 for await 完整到达 EOF（校验通过）后再提交
+const staged = [];
+try {
+  for await (const sentence of bundle.sentences("a")) {
+    staged.push(sentence);
+  }
+  console.log(`verified ${staged.length} sentences in category a`);
+} catch (err) {
+  if (err instanceof ParseError) {
+    console.error(`parse failed [${err.code}]`, err.location, err.expected, err.actual);
+  }
+  throw err;
+}
+```
+
+</TabItem>
+
+<TabItem label="本地目录（ESM）">
+
+```ts
+import { openBundle } from "@hitokoto/bundle-parser";
+
+const bundle = await openBundle({ dir: "./sentences-bundle" });
+
+for (const record of bundle.version.sentences) {
+  let count = 0;
+  for await (const sentence of bundle.sentences(record.key)) {
+    count += 1;
+    if (count === 1) {
+      console.log(`[${record.key}] ${sentence.hitokoto}`);
+    }
+  }
+  console.log(`[${record.key}] total verified: ${count}`);
+}
+```
+
+</TabItem>
+
+<TabItem label="批量流式（batch）">
+
+```ts
+import { openBundle } from "@hitokoto/bundle-parser";
+
+const bundle = await openBundle({ dir: "./sentences-bundle" });
+
+// 每批最多返回 64 条（最后一批可能不足 64 条），适合批量入库或索引构建
+for await (const rows of bundle.sentences("d", { batch: 64 })) {
+  console.log(`staged batch of ${rows.length} rows`);
+}
+```
+
+</TabItem>
+
+<TabItem label="CommonJS（require）">
+
+```js
+// Node.js 24+ 与 Bun 可直接通过 require 加载同一份 ESM 实现
+const { openBundle } = require("@hitokoto/bundle-parser");
+
+async function main() {
+  const bundle = await openBundle({ dir: "./sentences-bundle" });
+  for await (const sentence of bundle.sentences("k")) {
+    console.log(`${sentence.hitokoto} —— ${sentence.from}`);
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
+
+</TabItem>
+
+</Tabs>
+
+### `openBundle(source, options?)` 参数与方法
+
+<ParamList title="Source（二选一）">
+  <ParamField name="dir" type="string">
+    本地语句包根目录路径（包含 `version.json`）。与 `index` / `files` 互斥。
+  </ParamField>
+  <ParamField name="index" type="string | URL">
+    远端 `version.json` 的 HTTP/HTTPS 地址。URL 不得包含用户名或密码（否则抛出 `InvalidUrl`）。
+  </ParamField>
+  <ParamField name="files" type="string" optional>
+    远端数据文件基础 URL 模板，支持 `{bundle_version}`
+    占位符（打开清单后替换为实际版本并固化）。省略时默认以 `index` 所在目录作为基准路径。
+  </ParamField>
+</ParamList>
+
+<ParamList title="Options（资源限制与超时）">
+  <ParamField name="chunkSize" type="number" defaultValue="16384" optional>
+    单次读取块字节上限（默认 16 KiB，必须为正安全整数）。
+  </ParamField>
+  <ParamField name="elementLimit" type="number" defaultValue="65536" optional>
+    单条句子 JSON 对象的最大字节数（默认 64 KiB），超出时抛出 `ElementTooLarge`。
+  </ParamField>
+  <ParamField name="indexLimit" type="number" defaultValue="1048576" optional>
+    `version.json` 与 `categories.json` 的最大字节上限（默认 1 MiB），超出时抛出 `IndexTooLarge`。
+  </ParamField>
+  <ParamField name="timeoutMs" type="number" defaultValue="30000" optional>
+    单个 HTTP 请求的整请求超时时间（毫秒，默认 30 秒，上限为 32 位正整数 `0x7fffffff`）。
+  </ParamField>
+</ParamList>
+
+<ParamList title="Bundle 实例成员">
+  <ParamField name="bundle.version" type="VersionData">
+    已通过协议与路径校验的 `version.json` 清单对象（只读）。
+  </ParamField>
+  <ParamField name="bundle.categories(options?)" type="Promise<Categories>">
+    按需加载并校验 `categories.json`。支持传入 `{ expected?: { sha256?: string; size?: number } }` 额外指定预期摘要或字节数；若与清单记录冲突，抛出 `ConflictingExpected`。
+  </ParamField>
+  <ParamField name="bundle.sentences(key, options?)" type="AsyncIterable<Sentence | Sentence[]>">
+    按分类键 `key` 流式读取对应句子文件，并在 EOF 自动完成 `size` 与 `sha256` 校验。支持传入 `{ expected?, batch? }`：`batch` 为正整数时按批产出 `Sentence[]`，不传时逐条产出 `Sentence`。
+  </ParamField>
+</ParamList>
+
+### 共享类型与 JSON Schema 导出
+
+所有协议类型均由 Rust `hitokoto-bundle-schema` 自动生成，可直接从主入口或子路径导入：
+
+```ts
+import type { Categories, Category, Sentence, VersionData } from "@hitokoto/bundle-parser/types";
+import versionSchema from "@hitokoto/bundle-parser/json-schema/version.schema.json" with { type: "json" };
+import sentenceSchema from "@hitokoto/bundle-parser/json-schema/sentence.schema.json" with { type: "json" };
+```
+
+可用 JSON Schema 子路径包括：`version.schema.json`、`categories.schema.json`、`category.schema.json`、`sentences.schema.json` 与 `sentence.schema.json`。
+
+## Rust（`hitokoto-bundle-parser`）
+
+[`hitokoto-bundle-parser`](https://crates.io/crates/hitokoto-bundle-parser)（配套协议类型 crate [`hitokoto-bundle-schema`](https://crates.io/crates/hitokoto-bundle-schema)）是 [`hitokoto-api`](https://github.com/hitokoto-osc/hitokoto-api) 服务端内部实际使用的流式解析器，按需提供异步本地文件（Tokio）、异步 HTTP（`reqwest` rustls + gzip）以及零异步依赖的同步 / sans-I/O 解码核心。
+
+### 安装与依赖配置
+
+两个 crate 均已发布至 crates.io（需 Rust `1.100+` / `edition = "2024"`）。默认启用 `fs` 特性（异步本地目录）；如需远端 HTTP(S) 读取可附加 `http` 特性，若需直接引用协议类型（如 `VersionData`、`RecordPath`）可一并添加 `hitokoto-bundle-schema`：
+
+```shell frame="terminal"
+cargo add hitokoto-bundle-parser --features http
+cargo add hitokoto-bundle-schema
+```
+
+或在 `Cargo.toml` 中显式声明版本与所需特性：
+
+```toml title="Cargo.toml"
+[dependencies]
+hitokoto-bundle-parser = { version = "0.1.0", features = ["fs", "http"] }
+hitokoto-bundle-schema = "1.0.0"
+futures-util = "0.3"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+# 若仅需无 Tokio 运行时的同步 / sans-I/O 解码核心：
+# hitokoto-bundle-parser = { version = "0.1.0", default-features = false }
+```
+
+<ParamList title="Feature Flags">
+  <ParamField name="fs" type="feature" defaultValue="启用">
+    启用 `async` 与 `tokio`（`fs` + `io-util`），提供 `source::FsSource` 异步读取本地目录。
+  </ParamField>
+  <ParamField name="http" type="feature" optional>
+    启用 `async`、`reqwest`（`rustls` + `gzip` + `stream`）与 `url`，提供 `source::HttpSource` 与 `source::HttpOptions` 异步读取远端语句包。
+  </ParamField>
+  <ParamField name="async" type="feature" optional>
+    仅启用异步 `Bundle<S>`、`SentenceStream<B>` 与 `source::Source` trait，便于接入自定义异步数据源（如对象存储或内存 Mock）。
+  </ParamField>
+  <ParamField name="default-features = false" type="sans-I/O">
+    关闭全部异步特性，仅保留同步流式迭代器 `SentenceIter<R>` 与增量解码器 `SentenceDecoder` / `ElementDecoder<T>`，无需 Tokio 运行时。
+  </ParamField>
+</ParamList>
+
+### 代码示例
+
+<Tabs>
+
+<TabItem label="异步本地目录（FsSource）">
+
+```rust
+use futures_util::StreamExt as _;
+use hitokoto_bundle_parser::{Bundle, OpenOptions, source::FsSource};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bundle = Bundle::open(FsSource::new("./sentences-bundle"), OpenOptions::default()).await?;
+    println!("bundle version: {}", bundle.version().bundle_version);
+
+    let categories = bundle.categories().await?;
+    println!("loaded {} categories", categories.len());
+
+    let mut stream = bundle.sentences("a").await?;
+    let mut staged = Vec::new();
+    while let Some(sentence) = stream.next().await {
+        staged.push(sentence?);
+    }
+
+    // 确认流完整到达 EOF 并完成 SHA-256 / size 校验后再提交
+    let summary = stream.summary().expect("EOF summary available after full drain");
+    println!(
+        "verified {} sentences ({} bytes, sha256={})",
+        summary.count, summary.size, summary.sha256
+    );
+    Ok(())
+}
+```
+
+</TabItem>
+
+<TabItem label="异步远端 URL（HttpSource）">
+
+```rust
+use futures_util::StreamExt as _;
+use hitokoto_bundle_parser::{
+    Bundle, OpenOptions,
+    source::{HttpOptions, HttpSource},
+};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let index = "https://sentences-bundle.hitokoto.cn/version.json".parse()?;
+    let files_template = Some(
+        "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/".to_string(),
+    );
+
+    let source = HttpSource::try_new(index, files_template, HttpOptions::default())?;
+    let bundle = Bundle::open(source, OpenOptions::default()).await?;
+
+    let mut stream = bundle.sentences("d").await?;
+    let mut count = 0usize;
+    while let Some(sentence) = stream.next().await {
+        let _row = sentence?;
+        count += 1;
+    }
+    if let Some(summary) = stream.summary() {
+        println!(
+            "v{}: {count} sentences verified ({} bytes)",
+            bundle.version().bundle_version,
+            summary.size
+        );
+    }
+    Ok(())
+}
+```
+
+</TabItem>
+
+<TabItem label="同步读取（SentenceIter）">
+
+```rust
+use std::fs::File;
+use hitokoto_bundle_parser::{Expected, Limits, SentenceIter};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let file = File::open("./sentences-bundle/sentences/a.json")?;
+    let expected = Expected {
+        sha256: None,
+        size: None,
+    };
+
+    // 第 5 个参数传入分类键 Some("a".into()) 以开启逐条 type 一致性校验
+    let iter = SentenceIter::try_new(
+        file,
+        "./sentences/a.json",
+        Limits::default(),
+        expected,
+        Some("a".into()),
+    )?;
+
+    let mut staged = Vec::new();
+    for item in iter {
+        staged.push(item?);
+    }
+    println!("decoded {} sentences synchronously", staged.len());
+    Ok(())
+}
+```
+
+</TabItem>
+
+</Tabs>
+
+### 核心选项与类型参考
+
+<ParamList title="Limits & OpenOptions">
+  <ParamField name="Limits::chunk_size" type="usize" defaultValue="16384">
+    本地文件或同步流单次读取缓冲区大小（默认 16 KiB，不可为 `0`）。
+  </ParamField>
+  <ParamField name="Limits::max_element_bytes" type="usize" defaultValue="65536">
+    单条句子 JSON 对象的字节上限（默认 64 KiB），超出返回 `ParseError::ElementTooLarge`。
+  </ParamField>
+  <ParamField name="Limits::max_index_bytes" type="usize" defaultValue="1048576">
+    `version.json` 与 `categories.json` 的字节上限（默认 1 MiB），超出返回 `ParseError::IndexTooLarge`。
+  </ParamField>
+  <ParamField name="HttpOptions::connect_timeout" type="Duration" defaultValue="10s">
+    `HttpSource` 建立 TCP/TLS 连接的超时时间。
+  </ParamField>
+  <ParamField name="HttpOptions::read_timeout" type="Duration" defaultValue="30s">
+    `HttpSource` 读取响应数据的空闲超时时间；客户端固定使用 `rustls` + `gzip` 且最多跟随 10 次合法跳转。
+  </ParamField>
+  <ParamField name="Expected" type="struct">
+    包含 `sha256: Option<String>` 与 `size: Option<u64>`，可传入 `categories_with_expected`、`sentences_with_expected` 或 `SentenceIter::try_new` 补充校验基线。
+  </ParamField>
+  <ParamField name="DecodedSummary" type="struct">
+    流成功读至 EOF 后由 `SentenceStream::summary()` 返回，包含实际计算得到的 `sha256: String`、`size: u64` 与解码条数 `count: u64`。
+  </ParamField>
+</ParamList>
+
+> 如需对接对象存储、数据库快照或自定义代理层，只需为自己的类型实现 `hitokoto_bundle_parser::source::Source` trait（根据 `Location::Index` 与 `Location::Record { path, bundle_version }` 返回 `Stream<Item = Result<Bytes, ParseError>> + Unpin`），即可直接复用 `Bundle::open` 的全部校验逻辑。
+
+## 稳定错误码对照
+
+无论使用 TypeScript 的 `ParseError.code` 还是 Rust 的 `ParseError`（`#[non_exhaustive]` 枚举），**业务控制流都应匹配稳定错误码而非解析错误文本**。下表列出常见错误类别与处置建议：
+
+<ParamList title="协议与清单校验">
+  <ParamField name="UnsupportedProtocol" type="error">
+    `protocol_version` 不是受支持的稳定版 `1.0.x`（如出现 `1.1.0`、`2.0.0`
+    或预发布后缀），应升级解析器或拒绝加载。
+  </ParamField>
+  <ParamField name="InvalidBundleVersion" type="error">
+    `bundle_version` 不是合法的语义化版本号。
+  </ParamField>
+  <ParamField name="DuplicateCategory / UnknownCategory" type="error">
+    清单中存在重复分类键，或调用方请求了清单中不存在的分类 `key`。
+  </ParamField>
+  <ParamField name="Index / IndexTooLarge" type="error">
+    `version.json` 或 `categories.json` JSON 语法/字段类型非法，或体积超过 `indexLimit` /
+    `max_index_bytes`。
+  </ParamField>
+</ParamList>
+
+<ParamList title="路径、网络与流式分帧">
+  <ParamField name="InvalidRecordPath / InvalidUrl" type="error">
+    索引 `path` 存在路径穿越/非法字符，或 HTTP URL 非 `http(s)` / 含有内嵌 `userinfo` 凭据。
+  </ParamField>
+  <ParamField name="Io / Http / HttpStatus" type="error">
+    本地文件读写失败、网络/超时异常或远端返回非 `200 OK` 状态码（TypeScript 在 `err.actual`、Rust 在 `status` 字段提供状态码）。
+  </ParamField>
+  <ParamField name="Element / ElementTooLarge / Frame" type="error">
+    单条句子反序列化失败、超出单元素字节上限，或数组 JSON 分帧异常（TS 细分为 `ExpectedArray`、`ExpectedObject`、`ExpectedCommaOrEnd`、`TrailingComma`、`TrailingData`、`UnexpectedEof`、`ByteOrderMark`，Rust 归于 `ParseError::Frame { kind: FrameErrorKind, .. }`）。
+  </ParamField>
+</ParamList>
+
+<ParamList title="内容一致性与完整性校验">
+  <ParamField name="TypeMismatch" type="error">
+    分类文件中的某条句子 `type` 字段与所属分类 `key` 不一致。
+  </ParamField>
+  <ParamField name="SizeMismatch / IntegrityMismatch" type="error">
+    文件到达 EOF 时实际解压字节数或 SHA-256（标准 Base64）与预期不符——应丢弃本轮所有暂定记录，保留上一份可用快照。
+  </ParamField>
+  <ParamField name="ConflictingExpected / InvalidLimit" type="error">
+    调用方显式传入的 `expected` 与 `version.json` 中的摘要/字节数冲突，或传入了 `<= 0` 的非法限额参数。
+  </ParamField>
+</ParamList>
+
+> 关于语句包在自托管服务端中的自动同步周期、`integrity: required | auto` 开关与离线目录配置，请参阅 **[配置详解](/sentence/config/#sentences句库同步与校验)**。
