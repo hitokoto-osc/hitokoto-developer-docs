@@ -24,6 +24,38 @@ async function get(path, type) {
   return response;
 }
 
+const extraDeployPages = [
+  {
+    source: "docs/sentence/deploy/docker.md",
+    paths: ["/sentence/deploy/docker/"],
+    title: "Docker 与 Compose 部署 | 一言开发者中心",
+    anchors: [
+      "镜像标签说明",
+      "单容器快速启动",
+      "使用-docker-compose-启动服务",
+      "变体切换升级与回滚",
+    ],
+  },
+  {
+    source: "docs/sentence/deploy/binary.md",
+    paths: ["/sentence/deploy/binary/"],
+    title: "二进制、源码与 Systemd | 一言开发者中心",
+    anchors: [
+      "获取预编译二进制或准备-rust-环境",
+      "源码编译",
+      "启动程序",
+      "linux-systemd-守护单元",
+      "反向代理示例nginx--caddy",
+    ],
+  },
+  {
+    source: "docs/sentence/deploy/edge.md",
+    paths: ["/sentence/deploy/edge/"],
+    title: "Cloudflare Workers 与边缘接入 | 一言开发者中心",
+    anchors: ["模式-aworker-作为边缘反代与缓存层推荐", "模式-b纯边缘无状态场景的权衡"],
+  },
+];
+
 const extraSentencePages = [
   {
     source: "docs/sentence/config.md",
@@ -83,6 +115,7 @@ const extraBundlePages = [
 
 const allPages = [
   ...baseline.pages.slice(0, 5),
+  ...extraDeployPages,
   ...extraSentencePages,
   ...extraBundlePages,
   ...baseline.pages.slice(5),

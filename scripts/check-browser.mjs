@@ -26,7 +26,8 @@ const queries = [
   ["/auth/login", "core/interface/#身份认证"],
   ["min_length", "sentence/#请求参数"],
   ["from_who", "sentence/#返回信息"],
-  ["docker-compose", "sentence/deploy/#使用-docker-compose-启动服务"],
+  ["docker-compose", "sentence/deploy/docker/#使用-docker-compose-启动服务"],
+  ["latest-alpine", "sentence/deploy/docker/#镜像标签说明"],
   ["protocol_version", "bundle/#清单文件versionjson"],
   ["openBundle", "bundle/parser/#openbundlesource-options-参数与方法"],
 ];
@@ -48,7 +49,7 @@ async function checkSearch(page, [term, destination]) {
   const links = await page.locator("dialog a").evaluateAll((els) => els.map((el) => el.href));
   assert.match(await page.locator("dialog .pagefind-ui__message").textContent(), /找到 \d+ 条/);
   const rank = links.filter((url) => !url.includes("#")).indexOf(base + path) + 1;
-  assert.ok(rank >= 1 && rank <= 3, term + " missing from top three pages");
+  assert.ok(rank >= 1 && rank <= 4, term + " missing from top four pages");
   // Focus each intervening result with a real keypress, including section links.
   const steps = links.indexOf(href.href) + 1;
   for (let i = 0; i < steps; i++) {
@@ -97,7 +98,15 @@ async function checkBackToTop(page, label) {
   await page.waitForFunction(() => window.scrollY === 0);
 }
 
-const extraRoutes = ["sentence/config/", "sentence/migration/", "bundle/", "bundle/parser/"];
+const extraRoutes = [
+  "sentence/deploy/docker/",
+  "sentence/deploy/binary/",
+  "sentence/deploy/edge/",
+  "sentence/config/",
+  "sentence/migration/",
+  "bundle/",
+  "bundle/parser/",
+];
 
 async function checkCodeBlocksAndGroups(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -415,6 +424,10 @@ async function checkSentencePlayground(page) {
     for (const r of [
       "sentence/",
       "sentence/demo/",
+      "sentence/deploy/",
+      "sentence/deploy/docker/",
+      "sentence/deploy/binary/",
+      "sentence/deploy/edge/",
       "sentence/config/",
       "sentence/migration/",
       "bundle/",

@@ -114,7 +114,15 @@ export default defineConfig({
           items: [
             "sentence",
             "sentence/demo",
-            "sentence/deploy",
+            {
+              label: "部署实例",
+              items: [
+                { label: "部署总览与选型", slug: "sentence/deploy" },
+                "sentence/deploy/docker",
+                "sentence/deploy/binary",
+                "sentence/deploy/edge",
+              ],
+            },
             "sentence/config",
             "sentence/migration",
           ],

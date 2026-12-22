@@ -1,0 +1,150 @@
+---
+title: 二进制、源码与 Systemd
+description: 使用官方五平台预编译原生二进制或源码编译部署一言语句接口，并配置 Linux systemd 守护进程与 Nginx / Caddy 反向代理。
+---
+
+若不想使用容器，可直接运行官方预编译原生二进制文件或从源码编译，全程无需 Node.js、Yarn 或 Redis。
+
+## 获取预编译二进制或准备 Rust 环境
+
+官方构建在 [GitHub Releases](https://github.com/hitokoto-osc/hitokoto-api/releases) 提供以下五个原生平台产物，并附带 `SHA256SUMS`、`config.schema.json` 与 `config.example.yml`：
+
+| 平台                | 文件名                         |
+| ------------------- | ------------------------------ |
+| Linux x86_64        | `hitokoto-api-linux-x64`       |
+| Linux ARM64         | `hitokoto-api-linux-arm64`     |
+| macOS Intel         | `hitokoto-api-darwin-x64`      |
+| macOS Apple Silicon | `hitokoto-api-darwin-arm64`    |
+| Windows x86_64      | `hitokoto-api-windows-x64.exe` |
+
+下载后建议先校验摘要并赋予可执行权限（Unix）：
+
+```shell frame="terminal"
+sha256sum --check SHA256SUMS --ignore-missing
+chmod +x hitokoto-api-linux-x64
+```
+
+若希望自行从源码构建，请先安装 [rustup](https://rustup.rs/)（仓库内已锁定 Rust 工具链与 `Cargo.lock`）。
+
+## 源码编译
+
+克隆项目仓库并编译发布版本：
+
+```shell frame="terminal"
+git clone https://github.com/hitokoto-osc/hitokoto-api.git
+cd hitokoto-api
+cargo build --release --locked
+```
+
+编译产物位于 `target/release/hitokoto-api`（Windows 为 `target\release\hitokoto-api.exe`）。
+
+## 启动程序
+
+Linux / macOS（绑定本机回环地址，使用独立数据目录）：
+
+```shell frame="terminal"
+HITOKOTO_DATA_DIR="/var/lib/hitokoto" \
+HITOKOTO_SERVER__HOSTS="127.0.0.1" \
+./target/release/hitokoto-api
+```
+
+Windows（PowerShell）：
+
+```powershell
+$env:HITOKOTO_DATA_DIR = "$PWD\data"
+$env:HITOKOTO_SERVER__HOSTS = "127.0.0.1"
+.\target\release\hitokoto-api.exe
+```
+
+如需在克隆的源码仓库内离线快速演练，可直接指定仓库自带的示例配置（指向 `tests/fixtures/bundle/v1.0.1`）：
+
+```shell frame="terminal"
+cargo run --release --locked -- -c crates/hitokoto-api/config.example.yml
+```
+
+终端输出 `HTTP ready`（交互式终端还会展示启动状态卡片，可通过 `HITOKOTO_BANNER` 控制）即表示服务就绪。
+
+## Linux `systemd` 守护单元
+
+创建专用非特权系统用户并授权数据目录：
+
+```shell frame="terminal"
+sudo useradd --system --home-dir /var/lib/hitokoto --shell /usr/sbin/nologin hitokoto
+sudo install -d -o hitokoto -g hitokoto -m 0750 /var/lib/hitokoto
+sudo install -m 0755 hitokoto-api-linux-x64 /usr/local/bin/hitokoto-api
+```
+
+写入 `/etc/systemd/system/hitokoto-api.service`：
+
+```ini title="/etc/systemd/system/hitokoto-api.service"
+[Unit]
+Description=Hitokoto API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hitokoto
+Group=hitokoto
+Environment=HITOKOTO_DATA_DIR=/var/lib/hitokoto
+Environment=HITOKOTO_SERVER__HOSTS=127.0.0.1
+Environment=HITOKOTO_SERVER__PORT=8000
+Environment=HITOKOTO_BANNER=off
+Environment=HITOKOTO_JSON_LOGGING=true
+ExecStart=/usr/local/bin/hitokoto-api
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hitokoto
+
+[Install]
+WantedBy=multi-user.target
+```
+
+启用并启动服务：
+
+```shell frame="terminal"
+sudo systemctl daemon-reload
+sudo systemctl enable --now hitokoto-api
+sudo systemctl status hitokoto-api
+```
+
+## 反向代理示例（Nginx / Caddy）
+
+无论采用 Docker 还是原生二进制部署，生产环境均建议让服务仅监听 `127.0.0.1:8000`，由前置反向代理负责 TLS 终止。若希望 `/status` 按域名分别统计（配合 `requests.hosts`），请确保反向代理正确透传 `Host` 请求头：
+
+### Nginx
+
+```nginx title="/etc/nginx/conf.d/hitokoto.conf"
+server {
+    listen 443 ssl http2;
+    server_name api.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### Caddy
+
+```text title="/etc/caddy/Caddyfile"
+api.example.com {
+    reverse_proxy 127.0.0.1:8000 {
+        header_up Host {http.request.host}
+    }
+}
+```
+
+上线后建议执行以下探针确认监听与统计状态正常（详见 [健康检查与监控端点](/sentence/config/#健康检查与监控端点)）：
+
+```shell frame="terminal"
+curl -fsS 'https://api.example.com/ping'
+curl -fsS 'https://api.example.com/status?coverage=1'
+```
