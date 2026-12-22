@@ -1,0 +1,161 @@
+---
+interface Props {
+  name: string;
+  type?: string;
+  defaultValue?: string;
+  required?: boolean;
+  optional?: boolean;
+  env?: string;
+  range?: string;
+}
+
+const { name, type, defaultValue, required = false, optional = false, env, range } = Astro.props;
+---
+
+<div class="param-field">
+  <div class="param-field__head">
+    <code class="param-field__name">{name}</code>
+    {type && <span class="param-field__type">{type}</span>}
+    {range && <span class="param-field__meta">{range}</span>}
+    {required && <span class="param-field__req">必填</span>}
+    {optional && !required && <span class="param-field__opt">可选</span>}
+    {defaultValue !== undefined && (
+      <span class="param-field__default">
+        默认 <code>{defaultValue}</code>
+      </span>
+    )}
+    {env && (
+      <span class="param-field__env" title="对应环境变量">
+        <code>{env}</code>
+      </span>
+    )}
+  </div>
+  <div class="param-field__body">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .param-field {
+    padding-block: 0.85rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .param-field:last-child {
+    border-bottom: 0;
+  }
+
+  .param-field__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 0.6rem;
+    line-height: 1.5;
+  }
+
+  .param-field__name {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--sl-color-white);
+    background: transparent;
+    padding: 0;
+  }
+
+  .param-field__type {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.78rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .param-field__meta {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .param-field__req {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #e07a3f;
+  }
+
+  .param-field__opt {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .param-field__default {
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .param-field__default code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.74rem;
+    padding: 0.08rem 0.35rem;
+    border-radius: 0.25rem;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-gray-1);
+  }
+
+  .param-field__env {
+    margin-inline-start: auto;
+  }
+
+  .param-field__env code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 0.25rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-gray-2);
+    word-break: break-all;
+  }
+
+  @media (max-width: 40rem) {
+    .param-field__env {
+      margin-inline-start: 0;
+      width: 100%;
+    }
+  }
+
+  .param-field__body {
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: var(--sl-color-gray-2);
+  }
+
+  .param-field__body :global(p) {
+    margin: 0;
+  }
+
+  .param-field__body :global(p + p) {
+    margin-top: 0.4rem;
+  }
+
+  .param-field__body :global(code) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.82em;
+    padding: 0.08rem 0.32rem;
+    border-radius: 0.25rem;
+    background: var(--sl-color-bg-inline-code);
+    color: var(--sl-color-gray-1);
+  }
+
+  .param-field__body :global(a) {
+    color: var(--sl-color-text-accent);
+  }
+
+  .param-field__body :global(ul) {
+    margin: 0.45rem 0 0;
+    padding-inline-start: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+</style>

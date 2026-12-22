@@ -944,6 +944,33 @@ footer .meta {
   .frame {
   border-radius: 0;
   box-shadow: none;
+  --code-background: var(--cg-panel-bg);
+}
+
+/* Flatten any nested terminal/title frame chrome inside a unified Code Group */
+.sl-markdown-content
+  starlight-tabs:has(> [role="tabpanel"] > .expressive-code:only-child)
+  .expressive-code
+  .frame
+  .header {
+  display: none;
+}
+
+.sl-markdown-content
+  starlight-tabs:has(> [role="tabpanel"] > .expressive-code:only-child)
+  .expressive-code
+  .frame
+  pre
+  > code {
+  padding-block: 1.55rem 0.95rem;
+}
+
+.sl-markdown-content
+  starlight-tabs:has(> [role="tabpanel"] > .expressive-code:only-child)
+  .expressive-code
+  .frame
+  .copy {
+  inset-block-start: 0.42rem;
 }
 
 .sl-markdown-content

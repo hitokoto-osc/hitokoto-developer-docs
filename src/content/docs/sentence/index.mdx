@@ -1,0 +1,231 @@
+---
+title: 语句接口
+description: 查询一言语句接口的请求地址、请求参数、返回字段与运维端点说明。
+---
+
+import CategoryGrid from "../../../components/CategoryGrid.astro";
+import ParamField from "../../../components/ParamField.astro";
+import ParamList from "../../../components/ParamList.astro";
+
+export const sentenceCategories = [
+  { key: "a", label: "动画", desc: "动画作品台词" },
+  { key: "b", label: "漫画", desc: "漫画作品台词" },
+  { key: "c", label: "游戏", desc: "游戏文本与台词" },
+  { key: "d", label: "文学", desc: "小说、散文等文学作品" },
+  { key: "e", label: "原创", desc: "站内作者原创句子" },
+  { key: "f", label: "来自网络", desc: "互联网流传语录" },
+  { key: "g", label: "其他", desc: "其他未归类来源" },
+  { key: "h", label: "影视", desc: "电影、剧集台词" },
+  { key: "i", label: "诗词", desc: "古代与现代诗词" },
+  { key: "j", label: "网易云", desc: "音乐评论与歌词类" },
+  { key: "k", label: "哲学", desc: "哲学思考与名言" },
+  { key: "l", label: "抖机灵", desc: "机智幽默短句" },
+];
+
+## 简介
+
+> 动漫也好、小说也好、网络也好，不论在哪里，我们总会看到有那么一两个句子能穿透你的心。我们把这些句子汇聚起来，形成一言网络，以传递更多的感动。如果可以，我们希望我们没有停止服务的那一天。
+>
+> 简单来说，一言指的就是一句话，可以是动漫中的台词，也可以是网络上的各种小段子，或是感动，或是开心，又或是单纯的回忆。来到这里，留下你所喜欢的那一句句话，与大家分享，这就是一言存在的目的。
+
+语句接口是萌创团队（MoeTeam）自 2016 年起持续稳定提供的公益服务。当前线上遵循稳定兼容的 **v1 协议**（`v1.hitokoto.cn`），服务端实现现已演进至基于 Rust 的 **v3.0**（预览期 crate 与二进制版本号暂报 `2.0.0`，主仓库为 [hitokoto-osc/hitokoto-api](https://github.com/hitokoto-osc/hitokoto-api)）；旧版 Node.js 源码已独立维护于 [hitokoto-osc/hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。
+
+### 本章导读
+
+- **快速体验与多语言代码**：前往 [使用示例与在线调试](/sentence/demo/) 直接构造请求、实时测试并复制多语言代码。
+- **自托管部署**：前往 [部署实例](/sentence/deploy/) 查看 Docker / Docker Compose、预编译二进制、源码构建与 Cloudflare Workers 边缘代理方案。
+- **配置与运维**：前往 [配置详解](/sentence/config/) 查阅全量 YAML Schema、`HITOKOTO_*` 环境变量与监控端点说明；如需从旧版 Node.js 升级，请参阅 [迁移与运维](/sentence/migration/)。
+
+:::caution[网易云音乐插件停用说明]
+
+由于网易云接口被过度滥用且原接口仓库收到举报（[相关新闻](https://www.landiannews.com/archives/101953.html)），线上语句接口已于 `2022.11.18` 停用网易云插件；当前 Rust 服务端亦未包含该扩展。如有历史排查需求，可查阅 [hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。
+
+:::
+
+## 时间规划
+
+| 时间             | 协议 / 实现               | 服务地址                                 | 主要演进                                                                  | 技术栈                      |
+| ---------------- | ------------------------- | ---------------------------------------- | ------------------------------------------------------------------------- | --------------------------- |
+| 2016 – 2018      | 早期测试版                | `api.hitokoto.cn` / `sslapi.hitokoto.cn` | 实验性提供并随后重定向至 v1                                               | PHP                         |
+| 2018 – 2025      | 协议 v1（服务端 v1 / v2） | `v1.hitokoto.cn`                         | 锁定协议 v1 结构，加入长度区间过滤、UUID 追踪、状态统计与自托管支持       | Node.js + Docker            |
+| 当前（预览）     | 协议 v1（服务端 v3.0）    | `v1.hitokoto.cn`（兼容）                 | Rust 重写服务端：单进程共享内存索引、原子句库快照、嵌入式 `redb` 本地统计 | Rust（Tokio + Axum + redb） |
+| **发布时间未定** | **协议 v2**               | 待定                                     | 下一代语句接口协议规划，发布时间未定                                      | 待定                        |
+
+协议 v1 已长期保持稳定兼容，后续优化将围绕服务端性能、资源占用与自托管体验展开。如需提出建议，欢迎前往 [hitokoto-api Issues](https://github.com/hitokoto-osc/hitokoto-api/issues)。
+
+由于一言为公益运营，为保障公共资源公平使用，我们对单 IP 与大流量站点设有访问限制。若您的站点请求量较大，强烈建议参考 [部署实例](/sentence/deploy/) 自行部署实例，或在业务侧合理缓存；也可通过 **[爱发电](https://ifdian.net/@hitokoto)** 支持项目运营并提升公共接口配额。
+
+## 接口说明
+
+语句接口后端与语句库均已开源：
+
+- **服务端仓库**：[https://github.com/hitokoto-osc/hitokoto-api](https://github.com/hitokoto-osc/hitokoto-api)
+- **旧版 Node.js 仓库**：[https://github.com/hitokoto-osc/hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)
+- **公开语句库（Sentences Bundle）**：[https://sentences-bundle.hitokoto.cn](https://sentences-bundle.hitokoto.cn)
+- **自托管指南**：[部署实例](/sentence/deploy/) · [配置详解](/sentence/config/)
+
+为了一言的长久发展，欢迎在展示一言文本时附上指向主站的链接（如 `https://hitokoto.cn/?uuid=<uuid>`），方便读者收藏、反馈或探索更多句子。
+
+### 请求地址
+
+| 地址                                    | 协议  | 方法              | QPS 限制         | 线路 |
+| --------------------------------------- | ----- | ----------------- | ---------------- | ---- |
+| `https://v1.hitokoto.cn/`               | HTTPS | Any（推荐 `GET`） | 2                | 全球 |
+| `https://international.v1.hitokoto.cn/` | HTTPS | Any（推荐 `GET`） | 20（含 2s 缓存） | 海外 |
+
+> 一言域名已加入 HSTS 预加载列表，公共服务一律通过 HTTPS 访问。
+>
+> 国际站当前因持续负载开启了约 2 秒边缘缓存（同一地区、同一参数短时间内返回同一句子）。我们**不欢迎爬虫通过高频刷新接口抓取句库**——完整语句库已公开发布在 [sentences-bundle](https://sentences-bundle.hitokoto.cn)，自托管或离线分析请直接拉取句库包。
+
+### 端点速览
+
+除主路由 `/` 外，服务端还提供以下运维端点（详见 [配置详解](/sentence/config/#健康检查与监控端点)）：
+
+| 路径                 | 方法                          | 说明                                                                |
+| -------------------- | ----------------------------- | ------------------------------------------------------------------- |
+| `/`                  | `GET` / `HEAD` / 任意路由方法 | 按参数随机抽取一条句子                                              |
+| `/ping`              | `GET`                         | 无状态健康检查，返回 `{ status: 200, message: "ok", data: {}, ts }` |
+| `/status`            | `GET`                         | 返回节点标识、内存 RSS（MiB）、负载、句库分类/总量与请求统计        |
+| `/status?coverage=1` | `GET`                         | 在 `/status` 基础上附带 `requests.coverage`（逐窗口观测秒数）       |
+
+响应默认携带全源 CORS 头与 `X-Request-Id`（UUID v4，并通过 `Access-Control-Expose-Headers: X-Request-Id` 暴露给浏览器脚本）。
+
+### 请求参数
+
+<ParamList title="Query Parameters">
+  <ParamField name="c" type="string (repeatable)" optional defaultValue="全部有效分类">
+    句子类型，取值见下方 [句子类型（参数）](#句子类型-参数)。支持重复传递多选（如
+    `?c=a&c=c`）；同一分类重复出现会按出现次数加权（例如 `?c=a&c=a&c=c` 中 `a` 占 `2/3`、`c` 占
+    `1/3`）。不传或传入空值 / `0` / `false` / `null` / `undefined` 时从全部分类随机抽取。
+  </ParamField>
+  <ParamField name="encode" type="enum" optional defaultValue="json">
+    返回内容编码格式，可选 `json`、`text`、`js`；传入其他值时自动回退为 `json`。详见
+    [返回编码（参数）](#返回编码-参数)。
+  </ParamField>
+  <ParamField name="charset" type="enum" optional defaultValue="utf-8">
+    响应字符集，可选 `utf-8` 或 `gbk`。详见 [字符集（参数）](#字符集-参数)。
+  </ParamField>
+  <ParamField name="callback" type="string" optional>
+    JSONP 异步回调函数名（如 `moe`）。传入后响应类型为 `text/javascript`，包装为
+    `;callback(payload);`。
+  </ParamField>
+  <ParamField name="select" type="string" optional defaultValue=".hitokoto">
+    CSS 选择器，仅在 `encode=js` 时生效，脚本将句子正文写入 `document.querySelector(select)` 的
+    `innerText`。
+  </ParamField>
+  <ParamField name="min_length" type="integer" range="0–1000" optional defaultValue="0">
+    返回句子的最小字符长度（包含）。
+  </ParamField>
+  <ParamField name="max_length" type="integer" range="0–1000" optional defaultValue="30">
+    返回句子的最大字符长度（包含）。当未传、非正数、超过 `1000` 或不大于 `min_length`
+    时先回退至默认值 `30`；若最终 `max_length < min_length`（例如仅传 `min_length=50`），返回
+    HTTP `400`。
+  </ParamField>
+</ParamList>
+
+#### <span id="句子类型-参数"></span>句子类型（参数）
+
+<CategoryGrid items={sentenceCategories} />
+
+> 可组合多个分类，例如 `?c=a&c=c&min_length=10&max_length=40`；若仅传入未知分类或长度区间内无候选句，返回 HTTP `400`。
+
+#### <span id="返回编码-参数"></span>返回编码（参数）
+
+<ParamList>
+  <ParamField name="json" type="application/json" defaultValue="默认">
+    返回完整 JSON 对象；传入未识别的 `encode` 值时也会回退至此格式。
+  </ParamField>
+  <ParamField name="text" type="text/plain">
+    仅返回句子正文纯文本（响应体达到 2048 字节时按需压缩）。
+  </ParamField>
+  <ParamField name="js" type="application/javascript">
+    返回立即执行函数，将句子写入 `document.querySelector(select)` 匹配元素的 `innerText`。
+  </ParamField>
+</ParamList>
+
+#### <span id="字符集-参数"></span>字符集（参数）
+
+<ParamList>
+  <ParamField name="utf-8" type="UTF-8" defaultValue="默认">
+    默认返回 UTF-8 编码内容；传入其他合法字符串时同样回退为 `utf-8`。
+  </ParamField>
+  <ParamField name="gbk" type="GBK">
+    返回 GBK 编码内容（无法映射到 GBK 的字符按单个 `?` 替换）。注意：重复传递 `charset` 或传入纯数字
+    / `true` 将触发兼容错误（HTTP `500`）。
+  </ParamField>
+</ParamList>
+
+## 返回信息
+
+当 `encode=json`（默认）且未指定 `callback` 时，响应体包含以下字段：
+
+<ParamList title="Response JSON Fields">
+  <ParamField name="id" type="number">一言数字标识。</ParamField>
+  <ParamField name="uuid" type="string">
+    一言全局唯一标识，可拼接为 `https://hitokoto.cn/?uuid=<uuid>` 查看完整信息。
+  </ParamField>
+  <ParamField name="hitokoto" type="string">一言正文。</ParamField>
+  <ParamField name="type" type="string">
+    句子分类标识（`a`–`l`，见 [句子类型（参数）](#句子类型-参数)）。
+  </ParamField>
+  <ParamField name="from" type="string">出处名称。</ParamField>
+  <ParamField name="from_who" type="string | null">作者或角色名（可能为 `null`）。</ParamField>
+  <ParamField name="creator" type="string">投稿者昵称。</ParamField>
+  <ParamField name="creator_uid" type="number">投稿者用户 ID。</ParamField>
+  <ParamField name="reviewer" type="number">审核员 ID。</ParamField>
+  <ParamField name="commit_from" type="string">提交来源（如 `web`、`api`）。</ParamField>
+  <ParamField name="created_at" type="string">创建时间（Unix 秒级时间戳字符串）。</ParamField>
+  <ParamField name="length" type="number">句子字符长度。</ParamField>
+</ParamList>
+
+### 常见错误响应
+
+当参数区间非法或无匹配句子时，接口返回 HTTP `400`：
+
+```json
+{
+  "status": 400,
+  "message": "很抱歉，没有分类有句子符合长度区间。",
+  "data": [],
+  "ts": 1766387200000
+}
+```
+
+### 示例
+
+#### 请求参数如下：
+
+```text frame="none"
+https://v1.hitokoto.cn/?c=f
+```
+
+#### 返回值：
+
+```json {4,6}
+{
+  "id": 7338,
+  "uuid": "75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2",
+  "hitokoto": "用代码表达言语的魅力，用代码书写山河的壮丽。",
+  "type": "f",
+  "from": "一言开发者中心",
+  "from_who": "一言",
+  "creator": "DreamOne",
+  "creator_uid": 9209,
+  "reviewer": 4756,
+  "commit_from": "web",
+  "created_at": "1621833280",
+  "length": 22
+}
+```
+
+#### 一言完整信息链接：
+
+```text frame="none"
+https://hitokoto.cn?uuid=75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2
+```
+
+## 扩展
+
+- **在线调试与多语言代码**：请直接前往 [使用示例与在线调试](/sentence/demo/)。
+- **自托管与边缘加速**：请前往 [部署实例](/sentence/deploy/)、[配置详解](/sentence/config/) 与 [迁移与运维](/sentence/migration/)。
+- **网易云音乐扩展（历史说明）**：线上公共服务已于 `2022.11.18` 停用，当前服务端未包含该扩展；历史设计可参考 [介绍文章](https://i.a632079.me/posts/teng-koa/) 或旧版仓库 [hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。

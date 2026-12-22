@@ -3,7 +3,12 @@ import { readFile } from "node:fs/promises";
 import { parse } from "jsonc-parser";
 
 export async function checkContent($, page) {
-  const mdx = ["docs/index.md", "docs/sentence/demo.md"].includes(page.source);
+  const mdx = [
+    "docs/index.md",
+    "docs/sentence/index.md",
+    "docs/sentence/demo.md",
+    "docs/sentence/config.md",
+  ].includes(page.source);
   const file = "src/content/" + page.source + (mdx ? "x" : "");
   const markdown = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
   const edit = "https://github.com/hitokoto-osc/hitokoto-developer-docs/edit/next/" + file;
@@ -35,7 +40,9 @@ export async function checkContent($, page) {
       assert.deepEqual(errors, [], label);
     }
     if (lang === "bash") {
-      assert.ok(block.find("figure.is-terminal").length, label);
+      if (!block.closest("starlight-tabs").length) {
+        assert.ok(block.find("figure.is-terminal").length, label);
+      }
       assert.equal(block.find(".ln").length, 0, label);
       assert.doesNotMatch(copy, /\\[ \t]+(?:#|$)/m, label);
     }
@@ -59,7 +66,9 @@ export function checkInventory(documents) {
   );
   assert.ok(count("aside.starlight-aside--note") >= 27, "note asides");
   assert.ok(count("aside.starlight-aside--caution") >= 3, "caution asides");
-  assert.ok(count("table") >= 55, "documentation tables");
+  assert.ok(count("table") >= 40, "documentation tables");
+  assert.ok(count(".param-field") >= 50, "structured parameter fields");
+  assert.equal(count(".cat-grid .cat-cell"), 12, "sentence category grid cells");
   assert.ok(count(".expressive-code") >= 60, "expressive-code blocks");
 
   const tabs = documents.flatMap(($) =>

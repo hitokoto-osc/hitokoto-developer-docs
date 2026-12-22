@@ -212,6 +212,15 @@ async function checkCodeBlocksAndGroups(page) {
     // oxlint-disable-next-line no-await-in-loop
     assert.equal(await tab.getAttribute("aria-selected"), "true");
   }
+  // Ensure cURL inside Code Group has no nested terminal header chrome
+  await page.locator("starlight-tabs").getByRole("tab", { name: "cURL" }).click();
+  const visibleGroupHeaders = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("starlight-tabs .expressive-code .frame .header")].filter(
+        (el) => getComputedStyle(el).display !== "none",
+      ).length,
+  );
+  assert.equal(visibleGroupHeaders, 0, "Code Group must not render nested frame headers");
   console.log(
     `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and dual 5-tab code groups.`,
   );
@@ -235,10 +244,12 @@ async function checkSentencePlayground(page) {
   });
 
   let mockMode = "ok";
+  const requestedUrls = [];
   await pgPage.route("**/*", (route) => {
     const url = route.request().url();
     if (url.startsWith(base)) return route.continue();
     if (url.startsWith("https://v1.hitokoto.cn/")) {
+      requestedUrls.push(url);
       if (mockMode === "ok") {
         return route.fulfill({
           status: 200,
@@ -272,27 +283,51 @@ async function checkSentencePlayground(page) {
 
     const pg = pgPage.locator("hitokoto-playground");
     await pg.waitFor({ state: "visible" });
+
+    // Weighting disclosure must be collapsed by default
+    const weightsDetails = pg.locator('[data-role="weights-details"]');
+    assert.equal(await weightsDetails.getAttribute("open"), null);
+
     await pg.locator('button[data-cat="a"]').click();
     await pg.locator('button[data-cat="k"]').click();
     await pg.locator('input[data-field="min_length"]').fill("10");
     await pg.locator('input[data-field="max_length"]').fill("40");
 
-    const expectedUrl = "https://v1.hitokoto.cn/?c=a&c=k&min_length=10&max_length=40";
+    // Expand category weights and bump `a` to ×2 (repeated c=a&c=a&c=k)
+    await weightsDetails.locator("summary").click();
+    await pg.locator('button[data-weight-inc="a"]').click();
+
+    const expectedUrl = "https://v1.hitokoto.cn/?c=a&c=a&c=k&min_length=10&max_length=40";
     assert.equal(await pg.locator('[data-role="url-preview"]').textContent(), expectedUrl);
 
-    // Switch snippet tabs & verify generated code matches live URL
+    // Wait for Shiki syntax highlighting on snippet and verify repeated params in Python & Rust
     await pg.locator('button[data-lang-tab="python"]').click();
-    assert.match(await pg.locator('[data-role="snippet-code"]').textContent(), /httpx\.get/);
+    await pg
+      .locator('[data-role="snippet-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
+    const pyText = await pg.locator('[data-role="snippet-code"]').textContent();
+    assert.match(pyText, /\("c", "a"\), \("c", "a"\), \("c", "k"\)/);
+
     await pg.locator('button[data-lang-tab="rust"]').click();
+    await pg
+      .locator('[data-role="snippet-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
     assert.match(await pg.locator('[data-role="snippet-code"]').textContent(), /reqwest/);
 
     // Copy URL & snippet
     await pg.locator('button[data-action="copy-url"]').click();
     assert.equal(await pgPage.evaluate(() => window.copiedPayloads.at(-1)), expectedUrl);
 
-    // Send live mocked request -> verify 200, quote preview card, and formatted JSON
+    // Send live mocked request -> verify exact weighted URL, 200, quote preview card, and Shiki JSON highlight
     await pg.locator('button[data-action="send"]').click();
     await pg.locator('[data-role="response-panel"][data-state="ok"]').waitFor();
+    assert.equal(requestedUrls.at(-1), expectedUrl);
+    await pg
+      .locator('[data-role="response-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
     assert.match(
       await pg.locator('[data-role="quote-text"]').textContent(),
       /用代码表达言语的魅力/,
@@ -309,16 +344,16 @@ async function checkSentencePlayground(page) {
     await pg.locator('[data-role="response-panel"][data-state="error"]').waitFor();
     assert.match(await pg.locator('[data-role="response-body"]').textContent(), /无法连接/);
 
-    // Verify 390px mobile responsiveness across playground + new v3 pages
+    // Verify 390px mobile responsiveness across playground + sentence pages
     await pgPage.setViewportSize({ width: 390, height: 844 });
-    for (const r of ["sentence/demo/", "sentence/config/", "sentence/migration/"]) {
+    for (const r of ["sentence/", "sentence/demo/", "sentence/config/", "sentence/migration/"]) {
       // oxlint-disable-next-line no-await-in-loop
       await pgPage.goto(base + r);
       // oxlint-disable-next-line no-await-in-loop
       const width = await pgPage.evaluate(() => document.documentElement.scrollWidth);
       assert.equal(width, 390, `Horizontal overflow on 390px for ${r}`);
     }
-    console.log("Verified interactive SentencePlayground and 390px v3 sentence pages.");
+    console.log("Verified Shiki-highlighted weighted SentencePlayground and 390px sentence pages.");
   } finally {
     await pgPage.close();
   }

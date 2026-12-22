@@ -1,6 +1,6 @@
 ---
 title: 使用示例
-description: 通过交互式在线调试器与多语言代码示例，快速接入一言 v1 协议语句接口（兼容 Hitokoto API v3.0 Rust）。
+description: 通过交互式在线调试器与多语言代码示例，快速接入一言语句接口。
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
@@ -8,7 +8,7 @@ import SentencePlayground from "../../../components/SentencePlayground.astro";
 
 ## 在线调试
 
-无需离开文档，直接在下方组合分类、长度区间、编码与目标端点（支持官方节点与自托管 v3 实例），即可实时生成请求地址与多语言代码并发送真实测试请求：
+无需离开文档，直接在下方组合分类、长度区间、编码与目标端点（支持官方节点与自托管实例），即可实时生成请求地址与多语言代码并发送真实测试请求：
 
 <SentencePlayground />
 
@@ -161,13 +161,13 @@ async function fetchHitokoto(endpoint = "https://v1.hitokoto.cn/?c=d&c=i") {
 
 ## 多语言与服务端调用
 
-无论是在终端脚本、后端服务还是桌面/移动客户端中调用官方节点或自托管的 Hitokoto API v3 实例，均可使用以下标准 HTTP 示例：
+无论是在终端脚本、后端服务还是桌面/移动客户端中调用官方节点或自托管的 Hitokoto API 实例，均可使用以下标准 HTTP 示例：
 
 <Tabs>
 
 <TabItem label="cURL">
 
-```bash frame="terminal"
+```bash frame="none"
 curl -fsS 'https://v1.hitokoto.cn/?c=a&c=k&min_length=10&max_length=30'
 ```
 
@@ -283,7 +283,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 :::caution[历史归档]
 
-线上语句接口已于 `2022.11.18` 停用网易云插件，Hitokoto API v3.0（Rust）预览版亦未包含该扩展。以下片段仅保留作历史参考；如需 Node.js v2 旧实现请查阅 [hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。
+线上语句接口已于 `2022.11.18` 停用网易云插件，当前 Rust 服务端亦未包含该扩展。以下片段仅保留作历史参考；如需 Node.js 旧版实现请查阅 [hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。
 
 :::
 

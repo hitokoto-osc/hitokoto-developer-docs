@@ -1,14 +1,14 @@
 ---
 title: 部署实例
-description: 使用 Docker / Docker Compose、预编译二进制、源码构建或 Cloudflare Workers 边缘代理部署 Hitokoto API v3.0 (Rust) 语句服务。
+description: 使用 Docker / Docker Compose、预编译二进制、源码构建或 Cloudflare Workers 边缘代理部署一言语句接口服务。
 ---
 
-Hitokoto API **v3.0（Rust 重写版，v1 协议）** 是单进程原生服务：启动时自动拉取并校验句库快照、在内存中构建不可变索引，并使用嵌入式 `redb` 在本地持久化请求统计，**无需外部 Redis**，即可轻松应对高并发与离线重启场景。
+Hitokoto API 是基于 Rust 构建的单进程原生服务：启动时自动拉取并校验句库快照、在内存中构建不可变索引，并使用嵌入式 `redb` 在本地持久化请求统计，**无需外部 Redis**，即可轻松应对高并发与离线重启场景。
 
-:::note[版本与兼容提示]
+:::note[镜像与旧版说明]
 
-- 当前 Rust v3 处于预览阶段，二进制与 crate 暂报 `2.0.0`，Docker 镜像标签为 `hitokoto/api:alpha`（Debian 13）与 `hitokoto/api:alpha-alpine`（Alpine 3.23）。
-- 若需从旧版 **Node.js v2** 迁移（或需查看旧版 Node.js 源码），请阅读 [v2 → v3 迁移与运维](/sentence/migration/) 或前往 [hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。
+- 当前 Rust 版本处于预览阶段，二进制与 crate 暂报 `2.0.0`，Docker 镜像标签为 `hitokoto/api:alpha`（Debian 13）与 `hitokoto/api:alpha-alpine`（Alpine 3.23）。
+- 若需从旧版 **Node.js** 实例迁移或查看旧版源码，请阅读 [迁移与运维](/sentence/migration/) 或前往 [hitokoto-api-node](https://github.com/hitokoto-osc/hitokoto-api-node)。
 - 所有配置字段与环境变量详见 [配置详解](/sentence/config/)。
 
 :::
@@ -172,7 +172,7 @@ sudo install -m 0755 hitokoto-api-linux-x64 /usr/local/bin/hitokoto-api
 
 ```ini title="/etc/systemd/system/hitokoto-api.service"
 [Unit]
-Description=Hitokoto API v3 (Rust)
+Description=Hitokoto API
 After=network-online.target
 Wants=network-online.target
 
@@ -226,9 +226,9 @@ server {
 
 ## Cloudflare Workers 与边缘接入模式
 
-:::note[为什么 Hitokoto API v3 不直接运行在 JS Worker 中？]
+:::note[为什么 Hitokoto API 不直接运行在 JS Worker 中？]
 
-`hitokoto-api` v3 是基于 Tokio + Axum 的原生 Rust 常驻服务，运行时依赖本地文件系统独占锁、嵌入式 `redb` 持久化存储、后台定时同步任务与跨请求共享内存索引。因此**官方并未提供、也无法将 v3 完整服务端直接编译为无状态 Cloudflare Worker 运行**。
+`hitokoto-api` 是基于 Tokio + Axum 的原生 Rust 常驻服务，运行时依赖本地文件系统独占锁、嵌入式 `redb` 持久化存储、后台定时同步任务与跨请求共享内存索引。因此**官方并未提供、也无法将完整服务端直接编译为无状态 Cloudflare Worker 运行**。
 
 :::
 
@@ -236,7 +236,7 @@ server {
 
 ### 模式 A：Worker 作为边缘反代与缓存层（推荐）
 
-将 Worker 部署在客户端与您的自托管 v3 实例（或官方节点）之间：按查询参数做短 TTL 边缘缓存、统一错误兜底，并在上游短暂不可达时返回预设后备句子，大幅降低源站压力。
+将 Worker 部署在客户端与您的自托管实例（或官方节点）之间：按查询参数做短 TTL 边缘缓存、统一错误兜底，并在上游短暂不可达时返回预设后备句子，大幅降低源站压力。
 
 ```toml title="wrangler.toml"
 name = "hitokoto-edge-proxy"
@@ -326,21 +326,21 @@ export default {
 };
 ```
 
-> 若上游指向公共服务 `https://v1.hitokoto.cn`，请合理设置边缘缓存 TTL 并遵守公共接口频率约束；大流量站点请务必将 `UPSTREAM_ORIGIN` 指向您自己部署的 v3 实例。
+> 若上游指向公共服务 `https://v1.hitokoto.cn`，请合理设置边缘缓存 TTL 并遵守公共接口频率约束；大流量站点请务必将 `UPSTREAM_ORIGIN` 指向您自己部署的实例。
 
 ### 模式 B：纯边缘无状态场景的权衡
 
 若完全不希望维护源站服务器，可利用定时任务（如 GitHub Actions）拉取公开的 [sentences-bundle](https://sentences-bundle.hitokoto.cn) JSON 文件并写入 Cloudflare KV / R2 或直接打包进 Worker，由 Worker 按分类与长度在内存中抽取返回。但该方式需自行权衡以下差异：
 
-- 不具备 v3 原生的 `/status` 秒级滑窗统计与 `redb` 持久化。
+- 不具备服务端原生的 `/status` 秒级滑窗统计与 `redb` 持久化。
 - 若需支持 `charset=gbk`、`encode=js`、`callback` 与完整边界兼容行为，需在 Worker 中额外自行实现。
 
 ## <span id="配置文件"></span>配置文件速览
 
-服务默认读取 `$HITOKOTO_DATA_DIR/config.yml`（可使用 `-c <path>` 指定），支持在首行声明 JSON Schema 获取编辑器自动补全与类型校验：
+服务默认读取 `$HITOKOTO_DATA_DIR/config.yml`（可使用 `-c <path>` 指定），支持在首行声明远程 JSON Schema 获取编辑器自动补全与类型校验：
 
 ```yaml frame="code" title="config.yml" {1,3-4}
-# yaml-language-server: $schema=./config.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hitokoto-osc/hitokoto-api/main/crates/hitokoto-api/config.schema.json
 api_name: "edge-01"
 server:
   hosts: ["127.0.0.1"]

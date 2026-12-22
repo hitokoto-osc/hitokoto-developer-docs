@@ -30,17 +30,14 @@ const snippets = [
 ---
 
 <hitokoto-playground class="not-content" data-pagefind-ignore>
-  <div class="pg-shell">
-    <div class="pg-header">
-      <div class="pg-title-group">
-        <span class="pg-badge">v1 协议 · 在线调试</span>
-        <h3 class="pg-title">语句接口交互式调试器</h3>
-      </div>
+  <div class="pg-root">
+    <div class="pg-topbar">
+      <span class="pg-heading">在线请求调试</span>
       <div class="pg-presets" role="group" aria-label="快捷端点">
         {endpoints.map(({ label, url }, i) => (
           <button
             type="button"
-            class="pg-preset-btn"
+            class="pg-preset"
             data-preset-url={url}
             aria-pressed={i === 0 ? "true" : "false"}
           >
@@ -50,7 +47,7 @@ const snippets = [
       </div>
     </div>
 
-    <div class="pg-endpoint-bar">
+    <div class="pg-request-bar">
       <span class="pg-method">GET</span>
       <input
         type="url"
@@ -62,194 +59,224 @@ const snippets = [
         spellcheck="false"
       />
       <button type="button" class="pg-send-btn" data-action="send">
-        <span class="pg-send-label">发送测试请求</span>
+        <span class="pg-send-label">发送请求</span>
       </button>
     </div>
 
-    <div class="pg-controls">
-      <div class="pg-field pg-field--full">
+    <div class="pg-body">
+      <div class="pg-section">
         <div class="pg-label-row">
           <span class="pg-label">
             句子类型 <code>c</code>
           </span>
-          <span class="pg-hint" data-role="cat-hint">
+          <span class="pg-meta-note" data-role="cat-hint">
             未勾选时从全部分类随机抽取
           </span>
-          <button type="button" class="pg-text-btn" data-action="clear-cats">
-            重置为空
+          <button type="button" class="pg-link-btn" data-action="clear-cats">
+            重置
           </button>
         </div>
         <div class="pg-chips" role="group" aria-label="句子类型多选">
           {categories.map(({ key, label }) => (
-            <button type="button" class="pg-chip" data-cat={key} aria-pressed="false">
+            <button
+              type="button"
+              class="pg-chip"
+              data-cat={key}
+              data-cat-label={label}
+              aria-pressed="false"
+            >
               <span class="pg-chip-key">{key}</span>
               <span>{label}</span>
+              <span class="pg-chip-weight" data-role="chip-weight" hidden></span>
             </button>
           ))}
         </div>
+
+        <details class="pg-weights" data-role="weights-details">
+          <summary class="pg-weights__summary">
+            <span>分类加权（高级）</span>
+            <span class="pg-weights__desc" data-role="weights-summary-note">
+              按重复传参调整各分类抽取概率
+            </span>
+          </summary>
+          <div class="pg-weights__panel" data-role="weights-panel">
+            <p class="pg-weights__empty">请先在上方勾选至少 1 个句子类型，再调整各分类权重。</p>
+          </div>
+        </details>
       </div>
 
-      <div class="pg-field">
-        <span class="pg-label">
-          返回编码 <code>encode</code>
-        </span>
-        <div class="pg-segment" role="group" aria-label="返回编码">
-          <button type="button" data-encode="json" aria-pressed="true">
-            json
-          </button>
-          <button type="button" data-encode="text" aria-pressed="false">
-            text
-          </button>
-          <button type="button" data-encode="js" aria-pressed="false">
-            js
-          </button>
+      <div class="pg-grid">
+        <div class="pg-field">
+          <span class="pg-label">
+            返回编码 <code>encode</code>
+          </span>
+          <div class="pg-segment" role="group" aria-label="返回编码">
+            <button type="button" data-encode="json" aria-pressed="true">
+              json
+            </button>
+            <button type="button" data-encode="text" aria-pressed="false">
+              text
+            </button>
+            <button type="button" data-encode="js" aria-pressed="false">
+              js
+            </button>
+          </div>
+        </div>
+
+        <div class="pg-field">
+          <span class="pg-label">
+            字符集 <code>charset</code>
+          </span>
+          <div class="pg-segment" role="group" aria-label="字符集">
+            <button type="button" data-charset="utf-8" aria-pressed="true">
+              utf-8
+            </button>
+            <button type="button" data-charset="gbk" aria-pressed="false">
+              gbk
+            </button>
+          </div>
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-min-length">
+            最小长度 <code>min_length</code>
+          </label>
+          <input
+            id="pg-min-length"
+            type="number"
+            class="pg-input"
+            data-field="min_length"
+            min="0"
+            max="1000"
+            value="0"
+          />
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-max-length">
+            最大长度 <code>max_length</code>
+          </label>
+          <input
+            id="pg-max-length"
+            type="number"
+            class="pg-input"
+            data-field="max_length"
+            min="0"
+            max="1000"
+            value="30"
+          />
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-callback">
+            JSONP 回调 <code>callback</code>
+          </label>
+          <input
+            id="pg-callback"
+            type="text"
+            class="pg-input"
+            data-field="callback"
+            placeholder="留空禁用，如 moe"
+            spellcheck="false"
+          />
+        </div>
+
+        <div class="pg-field">
+          <label class="pg-label" for="pg-select">
+            CSS 选择器 <code>select</code>
+          </label>
+          <input
+            id="pg-select"
+            type="text"
+            class="pg-input"
+            data-field="select"
+            placeholder=".hitokoto（encode=js 时生效）"
+            spellcheck="false"
+          />
         </div>
       </div>
 
-      <div class="pg-field">
-        <span class="pg-label">
-          字符集 <code>charset</code>
-        </span>
-        <div class="pg-segment" role="group" aria-label="字符集">
-          <button type="button" data-charset="utf-8" aria-pressed="true">
-            utf-8
-          </button>
-          <button type="button" data-charset="gbk" aria-pressed="false">
-            gbk
-          </button>
-        </div>
-      </div>
+      <p class="pg-warning" data-role="validation-msg" hidden></p>
 
-      <div class="pg-field">
-        <label class="pg-label" for="pg-min-length">
-          最小长度 <code>min_length</code>
-        </label>
-        <input
-          id="pg-min-length"
-          type="number"
-          class="pg-input"
-          data-field="min_length"
-          min="0"
-          max="1000"
-          value="0"
-        />
-      </div>
-
-      <div class="pg-field">
-        <label class="pg-label" for="pg-max-length">
-          最大长度 <code>max_length</code>
-        </label>
-        <input
-          id="pg-max-length"
-          type="number"
-          class="pg-input"
-          data-field="max_length"
-          min="0"
-          max="1000"
-          value="30"
-        />
-      </div>
-
-      <div class="pg-field">
-        <label class="pg-label" for="pg-callback">
-          JSONP 回调 <code>callback</code>
-        </label>
-        <input
-          id="pg-callback"
-          type="text"
-          class="pg-input"
-          data-field="callback"
-          placeholder="留空禁用，如 moe"
-          spellcheck="false"
-        />
-      </div>
-
-      <div class="pg-field">
-        <label class="pg-label" for="pg-select">
-          CSS 选择器 <code>select</code>
-        </label>
-        <input
-          id="pg-select"
-          type="text"
-          class="pg-input"
-          data-field="select"
-          placeholder=".hitokoto（encode=js 时生效）"
-          spellcheck="false"
-        />
-      </div>
-    </div>
-
-    <p class="pg-warning" data-role="validation-msg" hidden></p>
-
-    <div class="pg-url-box">
-      <div class="pg-url-label">实时请求 URL</div>
-      <div class="pg-url-row">
+      <div class="pg-url-bar">
+        <span class="pg-url-tag">URL</span>
         <code class="pg-url-text" data-role="url-preview">
           https://v1.hitokoto.cn/
         </code>
-        <button type="button" class="pg-copy-btn" data-action="copy-url">
+        <button type="button" class="pg-quiet-btn" data-action="copy-url">
           复制 URL
         </button>
       </div>
-    </div>
 
-    <div class="pg-snippet-card">
-      <div class="pg-snippet-bar">
-        <div class="pg-snippet-tabs" role="tablist" aria-label="生成调用代码">
-          {snippets.map(({ id, label }, i) => (
-            <button
-              type="button"
-              role="tab"
-              class="pg-snippet-tab"
-              data-lang-tab={id}
-              aria-selected={i === 0 ? "true" : "false"}
+      <div class="pg-code-panel">
+        <div class="pg-panel-bar">
+          <div class="pg-tabs" role="tablist" aria-label="生成调用代码">
+            {snippets.map(({ id, label }, i) => (
+              <button
+                type="button"
+                role="tab"
+                class="pg-tab"
+                data-lang-tab={id}
+                aria-selected={i === 0 ? "true" : "false"}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" class="pg-quiet-btn" data-action="copy-snippet">
+            复制代码
+          </button>
+        </div>
+        <div class="pg-shiki-host" data-role="snippet-host" data-highlighted="false">
+          <pre class="pg-fallback-pre"><code data-role="snippet-code"></code></pre>
+        </div>
+      </div>
+
+      <div class="pg-response-panel" data-role="response-panel" data-state="idle">
+        <div class="pg-panel-bar">
+          <span class="pg-panel-title">响应</span>
+          <div class="pg-meta" data-role="response-meta">
+            <span class="pg-meta-idle">点击「发送请求」拉取实时响应</span>
+          </div>
+        </div>
+
+        <div class="pg-quote-preview" data-role="quote-card" hidden>
+          <p class="pg-quote-text" data-role="quote-text"></p>
+          <div class="pg-quote-foot">
+            <span data-role="quote-from"></span>
+            <a
+              class="pg-quote-link"
+              data-role="quote-link"
+              href="https://hitokoto.cn/"
+              target="_blank"
+              rel="noopener noreferrer"
             >
-              {label}
-            </button>
-          ))}
+              主站详情 ↗
+            </a>
+          </div>
         </div>
-        <button type="button" class="pg-copy-btn pg-copy-btn--sm" data-action="copy-snippet">
-          复制代码
-        </button>
-      </div>
-      <pre class="pg-code-pre"><code data-role="snippet-code"></code></pre>
-    </div>
 
-    <div class="pg-response" data-role="response-panel" data-state="idle">
-      <div class="pg-response-head">
-        <span class="pg-response-title">响应结果</span>
-        <div class="pg-meta" data-role="response-meta">
-          <span class="pg-meta-idle">点击「发送测试请求」实时调用所选端点</span>
+        <div
+          class="pg-shiki-host pg-shiki-host--response"
+          data-role="response-host"
+          data-highlighted="false"
+          hidden
+        >
+          <pre class="pg-fallback-pre" data-role="response-body"></pre>
         </div>
       </div>
-
-      <div class="pg-quote-preview" data-role="quote-card" hidden>
-        <p class="pg-quote-text" data-role="quote-text"></p>
-        <div class="pg-quote-foot">
-          <span class="pg-quote-from" data-role="quote-from"></span>
-          <a
-            class="pg-quote-link"
-            data-role="quote-link"
-            href="https://hitokoto.cn/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            查看完整信息 ↗
-          </a>
-        </div>
-      </div>
-
-      <pre class="pg-response-pre" data-role="response-body" hidden></pre>
     </div>
   </div>
 </hitokoto-playground>
 
 <script>
+  import type { HighlightLang } from "../lib/playground-shiki";
+
   type SnippetLang = "curl" | "fetch" | "python" | "go" | "rust";
 
   interface PlaygroundState {
     endpoint: string;
-    cats: Set<string>;
+    catWeights: Map<string, number>;
     encode: "json" | "text" | "js";
     charset: "utf-8" | "gbk";
     minLength: string;
@@ -259,59 +286,105 @@ const snippets = [
     lang: SnippetLang;
   }
 
+  const MAX_WEIGHT = 5;
+  const snippetToShiki: Record<SnippetLang, HighlightLang> = {
+    curl: "bash",
+    fetch: "js",
+    python: "python",
+    go: "go",
+    rust: "rust",
+  };
+
+  let shikiModulePromise: Promise<typeof import("../lib/playground-shiki")> | undefined;
+  function loadShiki() {
+    if (!shikiModulePromise) {
+      shikiModulePromise = import("../lib/playground-shiki");
+    }
+    return shikiModulePromise;
+  }
+
   function escapeShellSingle(str: string): string {
     return str.replaceAll("'", "'\\''");
   }
 
-  function buildUrl(state: PlaygroundState): { url: string; warning: string } {
+  function collectQueryPairs(state: PlaygroundState): Array<[string, string]> {
+    const pairs: Array<[string, string]> = [];
+    for (const [cat, weight] of state.catWeights) {
+      for (let i = 0; i < weight; i++) {
+        pairs.push(["c", cat]);
+      }
+    }
+    if (state.encode !== "json") pairs.push(["encode", state.encode]);
+    if (state.charset !== "utf-8") pairs.push(["charset", state.charset]);
+    const min = Number.parseInt(state.minLength, 10);
+    const max = Number.parseInt(state.maxLength, 10);
+    if (!Number.isNaN(min) && min > 0) pairs.push(["min_length", String(min)]);
+    if (!Number.isNaN(max) && max !== 30) pairs.push(["max_length", String(max)]);
+    const cb = state.callback.trim();
+    if (cb) pairs.push(["callback", cb]);
+    const sel = state.select.trim();
+    if (state.encode === "js" && sel && sel !== ".hitokoto") {
+      pairs.push(["select", sel]);
+    }
+    return pairs;
+  }
+
+  function buildUrl(state: PlaygroundState): {
+    url: string;
+    baseHref: string;
+    pairs: Array<[string, string]>;
+    warning: string;
+  } {
     const rawEndpoint = state.endpoint.trim() || "https://v1.hitokoto.cn";
+    const pairs = collectQueryPairs(state);
     let base: URL;
     try {
       base = new URL(rawEndpoint);
     } catch {
       return {
         url: rawEndpoint,
+        baseHref: rawEndpoint,
+        pairs,
         warning: "请输入以 http:// 或 https:// 开头的合法基础地址。",
       };
     }
     if (base.protocol !== "http:" && base.protocol !== "https:") {
       return {
         url: rawEndpoint,
+        baseHref: rawEndpoint,
+        pairs,
         warning: "仅支持 http:// 或 https:// 协议。",
       };
     }
 
     const params = new URLSearchParams();
-    for (const cat of state.cats) {
-      params.append("c", cat);
+    for (const [k, v] of pairs) {
+      params.append(k, v);
     }
-    if (state.encode !== "json") params.set("encode", state.encode);
-    if (state.charset !== "utf-8") params.set("charset", state.charset);
+
     const min = Number.parseInt(state.minLength, 10);
     const max = Number.parseInt(state.maxLength, 10);
     const warnings: string[] = [];
-    if (!Number.isNaN(min) && min > 0) params.set("min_length", String(min));
-    if (!Number.isNaN(max) && max !== 30) params.set("max_length", String(max));
     if (!Number.isNaN(min) && !Number.isNaN(max) && max < min) {
-      warnings.push("注意：max_length 小于 min_length 时，服务端将返回 HTTP 400。");
-    }
-    const cb = state.callback.trim();
-    if (cb) params.set("callback", cb);
-    const sel = state.select.trim();
-    if (state.encode === "js" && sel && sel !== ".hitokoto") {
-      params.set("select", sel);
+      warnings.push("max_length 小于 min_length 时，服务端将返回 HTTP 400。");
     }
     if (base.protocol === "http:" && location.protocol === "https:") {
-      warnings.push("当前文档通过 HTTPS 访问，浏览器可能因混合内容策略拦截对 http:// 端点的请求。");
+      warnings.push("当前页面为 HTTPS，浏览器可能拦截对 http:// 端点的请求。");
     }
 
     const normalized = new URL("/", base);
     const query = params.toString();
     const url = query ? `${normalized.href}?${query}` : normalized.href;
-    return { url, warning: warnings.join(" ") };
+    return { url, baseHref: normalized.href, pairs, warning: warnings.join(" ") };
   }
 
-  function renderSnippet(lang: SnippetLang, url: string, state: PlaygroundState): string {
+  function renderSnippet(
+    lang: SnippetLang,
+    url: string,
+    baseHref: string,
+    pairs: Array<[string, string]>,
+    state: PlaygroundState,
+  ): string {
     const isJson = state.encode === "json" && !state.callback.trim();
     switch (lang) {
       case "curl":
@@ -319,36 +392,35 @@ const snippets = [
       case "fetch":
         if (isJson) {
           return [
-            `const response = await fetch(${JSON.stringify(url)});`,
-            `if (!response.ok) throw new Error(\`HTTP \${response.status}\`);`,
-            `const data = await response.json();`,
+            `const res = await fetch(${JSON.stringify(url)});`,
+            `if (!res.ok) throw new Error(\`HTTP \${res.status}\`);`,
+            `const data = await res.json();`,
             `console.log(data.hitokoto, "——", data.from);`,
           ].join("\n");
         }
         return [
-          `const response = await fetch(${JSON.stringify(url)});`,
-          `if (!response.ok) throw new Error(\`HTTP \${response.status}\`);`,
-          `const text = await response.text();`,
-          `console.log(text);`,
+          `const res = await fetch(${JSON.stringify(url)});`,
+          `if (!res.ok) throw new Error(\`HTTP \${res.status}\`);`,
+          `console.log(await res.text());`,
         ].join("\n");
-      case "python":
-        if (isJson) {
-          return [
-            `import httpx`,
-            ``,
-            `resp = httpx.get(${JSON.stringify(url)}, timeout=5.0)`,
-            `resp.raise_for_status()`,
-            `data = resp.json()`,
-            `print(f'{data["hitokoto"]} —— {data["from"]}')`,
-          ].join("\n");
-        }
+      case "python": {
+        const pyParams = pairs
+          .map(([k, v]) => `(${JSON.stringify(k)}, ${JSON.stringify(v)})`)
+          .join(", ");
+        const call =
+          pairs.length > 0
+            ? `resp = httpx.get(${JSON.stringify(baseHref)}, params=[${pyParams}], timeout=5.0)`
+            : `resp = httpx.get(${JSON.stringify(baseHref)}, timeout=5.0)`;
         return [
           `import httpx`,
           ``,
-          `resp = httpx.get(${JSON.stringify(url)}, timeout=5.0)`,
+          call,
           `resp.raise_for_status()`,
-          `print(resp.text)`,
+          isJson
+            ? `data = resp.json()\nprint(f"{data['hitokoto']} —— {data['from']}")`
+            : `print(resp.text)`,
         ].join("\n");
+      }
       case "go":
         return [
           `package main`,
@@ -371,26 +443,37 @@ const snippets = [
           `  fmt.Println(string(body))`,
           `}`,
         ].join("\n");
-      case "rust":
+      case "rust": {
+        const queryChain =
+          pairs.length > 0
+            ? `    .query(&[${pairs.map(([k, v]) => `(${JSON.stringify(k)}, ${JSON.stringify(v)})`).join(", ")}])\n`
+            : "";
         return [
           `let body = reqwest::Client::new()`,
-          `    .get(${JSON.stringify(url)})`,
-          `    .timeout(std::time::Duration::from_secs(5))`,
+          `    .get(${JSON.stringify(baseHref)})`,
+          `${queryChain}    .timeout(std::time::Duration::from_secs(5))`,
           `    .send()`,
           `    .await?`,
+          `    .error_for_status()?`,
           `    .text()`,
           `    .await?;`,
           `println!("{body}");`,
         ].join("\n");
+      }
     }
   }
 
   class HitokotoPlayground extends HTMLElement {
     #listeners?: AbortController;
     #activeRequest?: AbortController;
+    #io?: IntersectionObserver;
+    #snippetToken = 0;
+    #responseToken = 0;
+    #shikiReady = false;
+    #catLabels = new Map<string, string>();
     #state: PlaygroundState = {
       endpoint: "https://v1.hitokoto.cn",
-      cats: new Set<string>(),
+      catWeights: new Map<string, number>(),
       encode: "json",
       charset: "utf-8",
       minLength: "0",
@@ -402,9 +485,17 @@ const snippets = [
 
     connectedCallback() {
       this.#listeners?.abort();
+      this.#io?.disconnect();
       const ac = new AbortController();
       this.#listeners = ac;
       const { signal } = ac;
+
+      this.#catLabels.clear();
+      this.querySelectorAll<HTMLButtonElement>("[data-cat]").forEach((btn) => {
+        if (btn.dataset.cat) {
+          this.#catLabels.set(btn.dataset.cat, btn.dataset.catLabel || btn.dataset.cat);
+        }
+      });
 
       const endpointInput = this.querySelector<HTMLInputElement>('[data-field="endpoint"]');
       const minInput = this.querySelector<HTMLInputElement>('[data-field="min_length"]');
@@ -412,11 +503,128 @@ const snippets = [
       const callbackInput = this.querySelector<HTMLInputElement>('[data-field="callback"]');
       const selectInput = this.querySelector<HTMLInputElement>('[data-field="select"]');
 
+      const renderWeightsPanel = () => {
+        const panel = this.querySelector<HTMLElement>('[data-role="weights-panel"]');
+        const note = this.querySelector<HTMLElement>('[data-role="weights-summary-note"]');
+        if (!panel) return;
+
+        const entries = [...this.#state.catWeights.entries()];
+        const totalVotes = entries.reduce((sum, [, w]) => sum + w, 0);
+        const hasWeighted = entries.some(([, w]) => w > 1);
+
+        if (note) {
+          note.textContent = hasWeighted
+            ? `已加权（共 ${totalVotes} 票）`
+            : "按重复传参调整各分类抽取概率";
+        }
+
+        this.querySelectorAll<HTMLButtonElement>("[data-cat]").forEach((btn) => {
+          const key = btn.dataset.cat || "";
+          const w = this.#state.catWeights.get(key) || 0;
+          const badge = btn.querySelector<HTMLElement>('[data-role="chip-weight"]');
+          if (badge) {
+            badge.textContent = `×${w}`;
+            badge.hidden = w <= 1;
+          }
+        });
+
+        panel.replaceChildren();
+        if (entries.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "pg-weights__empty";
+          empty.textContent = "请先在上方勾选至少 1 个句子类型，再调整各分类权重。";
+          panel.append(empty);
+          return;
+        }
+
+        const list = document.createElement("div");
+        list.className = "pg-weight-rows";
+        for (const [key, weight] of entries) {
+          const row = document.createElement("div");
+          row.className = "pg-weight-row";
+
+          const info = document.createElement("span");
+          info.className = "pg-weight-info";
+          const codeEl = document.createElement("code");
+          codeEl.textContent = key;
+          const nameEl = document.createElement("span");
+          nameEl.textContent = this.#catLabels.get(key) || key;
+          info.append(codeEl, nameEl);
+
+          const share = document.createElement("span");
+          share.className = "pg-weight-share";
+          share.textContent = `${weight}/${totalVotes} (${Math.round((weight / totalVotes) * 100)}%)`;
+
+          const stepper = document.createElement("div");
+          stepper.className = "pg-stepper";
+
+          const dec = document.createElement("button");
+          dec.type = "button";
+          dec.className = "pg-step-btn";
+          dec.dataset.weightDec = key;
+          dec.setAttribute("aria-label", `减少分类 ${key} 权重`);
+          dec.disabled = weight <= 1;
+          dec.textContent = "−";
+
+          const val = document.createElement("span");
+          val.className = "pg-step-val";
+          val.textContent = `×${weight}`;
+
+          const inc = document.createElement("button");
+          inc.type = "button";
+          inc.className = "pg-step-btn";
+          inc.dataset.weightInc = key;
+          inc.setAttribute("aria-label", `增加分类 ${key} 权重`);
+          inc.disabled = weight >= MAX_WEIGHT;
+          inc.textContent = "+";
+
+          stepper.append(dec, val, inc);
+          row.append(info, share, stepper);
+          list.append(row);
+        }
+        panel.append(list);
+      };
+
+      const renderSnippetBlock = (code: string, lang: SnippetLang) => {
+        const host = this.querySelector<HTMLElement>('[data-role="snippet-host"]');
+        if (!host) return;
+        const token = ++this.#snippetToken;
+
+        const writePlain = () => {
+          const pre = document.createElement("pre");
+          pre.className = "pg-fallback-pre";
+          const codeEl = document.createElement("code");
+          codeEl.dataset.role = "snippet-code";
+          codeEl.textContent = code;
+          pre.append(codeEl);
+          host.replaceChildren(pre);
+          host.dataset.highlighted = "false";
+        };
+
+        if (!this.#shikiReady) {
+          writePlain();
+          return;
+        }
+
+        void loadShiki()
+          .then(({ highlightCode }) => highlightCode(code, snippetToShiki[lang]))
+          .then((html) => {
+            if (!this.isConnected || token !== this.#snippetToken) return;
+            host.innerHTML = html;
+            const codeEl = host.querySelector("code");
+            if (codeEl) codeEl.dataset.role = "snippet-code";
+            host.dataset.highlighted = "true";
+          })
+          .catch(() => {
+            if (!this.isConnected || token !== this.#snippetToken) return;
+            writePlain();
+          });
+      };
+
       const sync = () => {
-        const { url, warning } = buildUrl(this.#state);
+        const { url, baseHref, pairs, warning } = buildUrl(this.#state);
         const preview = this.querySelector<HTMLElement>('[data-role="url-preview"]');
         const warningEl = this.querySelector<HTMLElement>('[data-role="validation-msg"]');
-        const snippetCode = this.querySelector<HTMLElement>('[data-role="snippet-code"]');
         const catHint = this.querySelector<HTMLElement>('[data-role="cat-hint"]');
 
         if (preview) preview.textContent = url;
@@ -424,25 +632,52 @@ const snippets = [
           warningEl.textContent = warning;
           warningEl.hidden = !warning;
         }
-        if (snippetCode) {
-          snippetCode.textContent = renderSnippet(this.#state.lang, url, this.#state);
-        }
         if (catHint) {
-          catHint.textContent =
-            this.#state.cats.size > 0
-              ? `已选 ${this.#state.cats.size} 项（${[...this.#state.cats].join(", ")}）`
-              : "未勾选时从全部分类随机抽取";
+          if (this.#state.catWeights.size > 0) {
+            const parts = [...this.#state.catWeights.entries()].map(([k, w]) =>
+              w > 1 ? `${k}×${w}` : k,
+            );
+            catHint.textContent = `已选 ${this.#state.catWeights.size} 类（${parts.join(", ")}）`;
+          } else {
+            catHint.textContent = "未勾选时从全部分类随机抽取";
+          }
         }
         if (selectInput) {
           selectInput.disabled = this.#state.encode !== "js";
         }
+        renderWeightsPanel();
+        const code = renderSnippet(this.#state.lang, url, baseHref, pairs, this.#state);
+        renderSnippetBlock(code, this.#state.lang);
       };
+
+      const ensureShiki = () => {
+        if (this.#shikiReady) return;
+        this.#shikiReady = true;
+        this.#io?.disconnect();
+        this.#io = undefined;
+        sync();
+      };
+
+      if ("IntersectionObserver" in window) {
+        this.#io = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+              ensureShiki();
+            }
+          },
+          { rootMargin: "240px" },
+        );
+        this.#io.observe(this);
+      } else {
+        ensureShiki();
+      }
 
       this.addEventListener(
         "click",
         (event) => {
           const target = event.target instanceof Element ? event.target.closest("button") : null;
           if (!target || !this.contains(target)) return;
+          ensureShiki();
 
           if (target.dataset.presetUrl) {
             this.#state.endpoint = target.dataset.presetUrl;
@@ -456,19 +691,35 @@ const snippets = [
 
           if (target.dataset.cat) {
             const key = target.dataset.cat;
-            if (this.#state.cats.has(key)) {
-              this.#state.cats.delete(key);
+            if (this.#state.catWeights.has(key)) {
+              this.#state.catWeights.delete(key);
               target.setAttribute("aria-pressed", "false");
             } else {
-              this.#state.cats.add(key);
+              this.#state.catWeights.set(key, 1);
               target.setAttribute("aria-pressed", "true");
             }
             sync();
             return;
           }
 
+          if (target.dataset.weightInc) {
+            const key = target.dataset.weightInc;
+            const cur = this.#state.catWeights.get(key) || 1;
+            this.#state.catWeights.set(key, Math.min(MAX_WEIGHT, cur + 1));
+            sync();
+            return;
+          }
+
+          if (target.dataset.weightDec) {
+            const key = target.dataset.weightDec;
+            const cur = this.#state.catWeights.get(key) || 1;
+            this.#state.catWeights.set(key, Math.max(1, cur - 1));
+            sync();
+            return;
+          }
+
           if (target.dataset.action === "clear-cats") {
-            this.#state.cats.clear();
+            this.#state.catWeights.clear();
             this.querySelectorAll<HTMLButtonElement>("[data-cat]").forEach((btn) => {
               btn.setAttribute("aria-pressed", "false");
             });
@@ -517,9 +768,9 @@ const snippets = [
           }
 
           if (target.dataset.action === "copy-snippet") {
-            const { url } = buildUrl(this.#state);
+            const { url, baseHref, pairs } = buildUrl(this.#state);
             void this.#copyText(
-              renderSnippet(this.#state.lang, url, this.#state),
+              renderSnippet(this.#state.lang, url, baseHref, pairs, this.#state),
               target,
               "复制代码",
             );
@@ -536,6 +787,7 @@ const snippets = [
       endpointInput?.addEventListener(
         "input",
         () => {
+          ensureShiki();
           this.#state.endpoint = endpointInput.value;
           const trimmed = endpointInput.value.trim().replace(/\/+$/, "");
           this.querySelectorAll<HTMLButtonElement>("[data-preset-url]").forEach((btn) => {
@@ -549,6 +801,7 @@ const snippets = [
       minInput?.addEventListener(
         "input",
         () => {
+          ensureShiki();
           this.#state.minLength = minInput.value;
           sync();
         },
@@ -558,6 +811,7 @@ const snippets = [
       maxInput?.addEventListener(
         "input",
         () => {
+          ensureShiki();
           this.#state.maxLength = maxInput.value;
           sync();
         },
@@ -567,6 +821,7 @@ const snippets = [
       callbackInput?.addEventListener(
         "input",
         () => {
+          ensureShiki();
           this.#state.callback = callbackInput.value;
           sync();
         },
@@ -576,6 +831,7 @@ const snippets = [
       selectInput?.addEventListener(
         "input",
         () => {
+          ensureShiki();
           this.#state.select = selectInput.value;
           sync();
         },
@@ -588,6 +844,7 @@ const snippets = [
     disconnectedCallback() {
       this.#listeners?.abort();
       this.#activeRequest?.abort();
+      this.#io?.disconnect();
     }
 
     async #copyText(text: string, button: HTMLButtonElement, idleLabel: string) {
@@ -605,13 +862,48 @@ const snippets = [
       }, 1600);
     }
 
+    #renderResponseBody(text: string, lang: HighlightLang | null) {
+      const host = this.querySelector<HTMLElement>('[data-role="response-host"]');
+      if (!host) return;
+      host.hidden = false;
+      const token = ++this.#responseToken;
+
+      const writePlain = () => {
+        const pre = document.createElement("pre");
+        pre.className = "pg-fallback-pre";
+        pre.dataset.role = "response-body";
+        pre.textContent = text;
+        host.replaceChildren(pre);
+        host.dataset.highlighted = "false";
+      };
+
+      if (!lang) {
+        writePlain();
+        return;
+      }
+
+      writePlain();
+      void loadShiki()
+        .then(({ highlightCode }) => highlightCode(text, lang))
+        .then((html) => {
+          if (!this.isConnected || token !== this.#responseToken) return;
+          host.innerHTML = html;
+          const pre = host.querySelector("pre");
+          if (pre) pre.dataset.role = "response-body";
+          host.dataset.highlighted = "true";
+        })
+        .catch(() => {
+          if (!this.isConnected || token !== this.#responseToken) return;
+          writePlain();
+        });
+    }
+
     async #sendRequest() {
       const { url } = buildUrl(this.#state);
       const sendBtn = this.querySelector<HTMLButtonElement>('[data-action="send"]');
       const sendLabel = sendBtn?.querySelector<HTMLElement>(".pg-send-label");
       const panel = this.querySelector<HTMLElement>('[data-role="response-panel"]');
       const meta = this.querySelector<HTMLElement>('[data-role="response-meta"]');
-      const bodyEl = this.querySelector<HTMLElement>('[data-role="response-body"]');
       const quoteCard = this.querySelector<HTMLElement>('[data-role="quote-card"]');
       const quoteText = this.querySelector<HTMLElement>('[data-role="quote-text"]');
       const quoteFrom = this.querySelector<HTMLElement>('[data-role="quote-from"]');
@@ -632,10 +924,7 @@ const snippets = [
           meta.replaceChildren(pill);
         }
         if (quoteCard) quoteCard.hidden = true;
-        if (bodyEl) {
-          bodyEl.hidden = false;
-          bodyEl.textContent = "请先输入合法的 http:// 或 https:// 接口地址。";
-        }
+        this.#renderResponseBody("请先输入合法的 http:// 或 https:// 接口地址。", null);
         return;
       }
 
@@ -678,7 +967,10 @@ const snippets = [
 
         let formatted = decoded;
         let parsedJson: Record<string, unknown> | null = null;
-        if (contentType.toLowerCase().includes("application/json")) {
+        let responseLang: HighlightLang | null = null;
+        const lowerType = contentType.toLowerCase();
+        if (lowerType.includes("application/json")) {
+          responseLang = "json";
           try {
             const obj = JSON.parse(decoded) as Record<string, unknown>;
             formatted = JSON.stringify(obj, null, 2);
@@ -686,8 +978,10 @@ const snippets = [
               parsedJson = obj;
             }
           } catch {
-            // Keep raw text when body is not valid JSON.
+            responseLang = null;
           }
+        } else if (lowerType.includes("javascript")) {
+          responseLang = "js";
         }
 
         if (!this.isConnected) return;
@@ -707,7 +1001,7 @@ const snippets = [
             { text: contentType.split(";")[0].trim(), cls: "pg-pill--muted" },
           ];
           if (requestId) {
-            pills.push({ text: `ID: ${requestId.slice(0, 8)}…`, cls: "pg-pill--muted" });
+            pills.push({ text: `ID ${requestId.slice(0, 8)}`, cls: "pg-pill--muted" });
           }
           for (const { text, cls } of pills) {
             const span = document.createElement("span");
@@ -740,10 +1034,7 @@ const snippets = [
           quoteCard.hidden = true;
         }
 
-        if (bodyEl) {
-          bodyEl.hidden = false;
-          bodyEl.textContent = formatted;
-        }
+        this.#renderResponseBody(formatted, responseLang);
       } catch (error) {
         if (!this.isConnected) return;
         const elapsed = Math.round(performance.now() - started);
@@ -757,23 +1048,23 @@ const snippets = [
           meta.replaceChildren();
           const pill = document.createElement("span");
           pill.className = "pg-pill pg-pill--err";
-          pill.textContent = isTimeout ? "请求超时 (8s)" : "请求失败";
+          pill.textContent = isTimeout ? "超时 (8s)" : "请求失败";
           const timePill = document.createElement("span");
           timePill.className = "pg-pill pg-pill--muted";
           timePill.textContent = `${elapsed} ms`;
           meta.append(pill, timePill);
         }
-        if (bodyEl) {
-          bodyEl.hidden = false;
-          bodyEl.textContent = isTimeout
+        this.#renderResponseBody(
+          isTimeout
             ? "请求超过 8 秒未响应，请检查网络连接或目标实例状态后重试。"
-            : `无法连接 ${parsedUrl.origin}。请检查目标服务是否已启动、是否允许跨域（CORS），或在 HTTPS 页面下避免直接请求未加密的 HTTP 地址。`;
-        }
+            : `无法连接 ${parsedUrl.origin}。请检查目标服务是否已启动、是否允许跨域（CORS），或在 HTTPS 页面下避免直接请求未加密的 HTTP 地址。`,
+          null,
+        );
       } finally {
         window.clearTimeout(timer);
         if (this.#activeRequest === controller) this.#activeRequest = undefined;
         if (sendBtn) sendBtn.disabled = false;
-        if (sendLabel) sendLabel.textContent = "发送测试请求";
+        if (sendLabel) sendLabel.textContent = "发送请求";
       }
     }
   }
@@ -786,59 +1077,29 @@ const snippets = [
 <style>
   hitokoto-playground {
     display: block;
-    margin-block: 1.5rem;
+    margin-block: 1.25rem 1.75rem;
   }
 
-  .pg-shell {
-    border-radius: 0.75rem;
-    border: 1px solid rgba(168, 155, 255, 0.2);
-    background: linear-gradient(180deg, #1b1b2b 0%, #161623 100%);
-    box-shadow:
-      0 14px 36px -18px rgba(4, 3, 18, 0.72),
-      0 1px 2px rgba(4, 3, 18, 0.35);
-    padding: 1.15rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
+  .pg-root {
+    border-radius: 0.625rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg);
+    overflow: hidden;
   }
 
-  :global(:root[data-theme="light"]) .pg-shell {
-    border-color: #dfddf0;
-    background: linear-gradient(180deg, #fafaff 0%, #f5f4fc 100%);
-    box-shadow:
-      0 10px 30px -16px rgba(48, 32, 119, 0.16),
-      0 1px 2px rgba(48, 32, 119, 0.06);
-  }
-
-  .pg-header {
+  .pg-topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
   }
 
-  .pg-title-group {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-  }
-
-  .pg-badge {
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    color: var(--sl-color-text-accent);
-    background: color-mix(in srgb, var(--sl-color-accent) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--sl-color-accent) 28%, transparent);
-  }
-
-  .pg-title {
-    margin: 0;
-    font-size: 1rem;
+  .pg-heading {
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--sl-color-white);
   }
@@ -846,71 +1107,70 @@ const snippets = [
   .pg-presets {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: 0.25rem;
   }
 
-  .pg-preset-btn {
-    border: 1px solid var(--sl-color-hairline-light);
+  .pg-preset {
+    border: 1px solid transparent;
     background: transparent;
-    color: var(--sl-color-gray-2);
-    border-radius: 999px;
-    padding: 0.25rem 0.65rem;
+    color: var(--sl-color-gray-3);
+    border-radius: 0.35rem;
+    padding: 0.2rem 0.5rem;
     font-size: 0.75rem;
     font-weight: 500;
     cursor: pointer;
     transition:
-      color 0.18s ease,
-      border-color 0.18s ease,
-      background-color 0.18s ease;
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
   }
 
-  .pg-preset-btn:hover,
-  .pg-preset-btn[aria-pressed="true"] {
-    color: var(--sl-color-text-accent);
-    border-color: color-mix(in srgb, var(--sl-color-accent) 55%, transparent);
-    background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+  .pg-preset:hover {
+    color: var(--sl-color-white);
   }
 
-  .pg-endpoint-bar {
+  .pg-preset[aria-pressed="true"] {
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg);
+    border-color: var(--sl-color-hairline-light);
+  }
+
+  .pg-request-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
     gap: 0.5rem;
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
   }
 
   .pg-method {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding-inline: 0.65rem;
-    border-radius: 0.5rem;
+    padding-inline: 0.55rem;
+    border-radius: 0.375rem;
     font-family: var(--__sl-font-mono);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 700;
-    color: #34d399;
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.26);
-  }
-
-  :global(:root[data-theme="light"]) .pg-method {
-    color: #047857;
-    background: rgba(16, 185, 129, 0.1);
-    border-color: rgba(16, 185, 129, 0.28);
+    letter-spacing: 0.03em;
+    color: #2f9e6b;
+    background: color-mix(in srgb, #2f9e6b 12%, transparent);
+    border: 1px solid color-mix(in srgb, #2f9e6b 25%, transparent);
   }
 
   .pg-endpoint-input,
   .pg-input {
     border: 1px solid var(--sl-color-hairline-light);
-    background: var(--sl-color-bg);
+    background: var(--sl-color-bg-nav);
     color: var(--sl-color-white);
-    border-radius: 0.5rem;
-    padding: 0.48rem 0.72rem;
-    font-size: 0.84375rem;
+    border-radius: 0.375rem;
+    padding: 0.42rem 0.65rem;
+    font-size: 0.825rem;
     line-height: 1.4;
     min-width: 0;
-    transition:
-      border-color 0.18s ease,
-      box-shadow 0.18s ease;
+    transition: border-color 0.15s ease;
   }
 
   .pg-endpoint-input {
@@ -922,54 +1182,292 @@ const snippets = [
   .pg-input:focus {
     outline: none;
     border-color: var(--sl-color-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-color-accent) 18%, transparent);
   }
 
   .pg-input:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .pg-send-btn {
-    border: 1px solid color-mix(in srgb, #b7afff 35%, transparent);
-    border-radius: 0.5rem;
-    padding: 0.5rem 1.05rem;
-    font-size: 0.84375rem;
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 0.375rem;
+    padding: 0.42rem 0.95rem;
+    font-size: 0.825rem;
     font-weight: 600;
-    color: #fff;
-    background: linear-gradient(135deg, #7f6dff 0%, #5a48d6 100%);
-    box-shadow: 0 6px 18px rgba(96, 78, 224, 0.3);
+    color: var(--sl-color-text-invert);
+    background: var(--sl-color-accent);
     cursor: pointer;
     white-space: nowrap;
-    transition:
-      transform 0.18s ease,
-      box-shadow 0.18s ease,
-      opacity 0.18s ease;
+    transition: opacity 0.15s ease;
   }
 
   :global(:root[data-theme="light"]) .pg-send-btn {
-    background: linear-gradient(135deg, #6b56ea 0%, #4d3bc2 100%);
-    box-shadow: 0 6px 16px rgba(87, 69, 202, 0.22);
+    color: #fff;
   }
 
   .pg-send-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 9px 22px rgba(108, 90, 240, 0.4);
+    opacity: 0.9;
   }
 
   .pg-send-btn:disabled {
-    opacity: 0.7;
+    opacity: 0.6;
     cursor: wait;
   }
 
-  .pg-controls {
+  .pg-body {
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .pg-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .pg-label-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .pg-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+  }
+
+  .pg-label code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+    background: transparent;
+    padding: 0;
+  }
+
+  .pg-meta-note {
+    font-size: 0.74rem;
+    color: var(--sl-color-gray-3);
+    margin-inline-end: auto;
+  }
+
+  .pg-link-btn {
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font-size: 0.74rem;
+    padding: 0.1rem 0.2rem;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .pg-link-btn:hover {
+    color: var(--sl-color-text-accent);
+  }
+
+  .pg-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .pg-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    border-radius: 0.375rem;
+    padding: 0.24rem 0.5rem;
+    font-size: 0.775rem;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .pg-chip-key {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-chip-weight {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--sl-color-text-accent);
+    margin-inline-start: 0.1rem;
+  }
+
+  .pg-chip:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+
+  .pg-chip[aria-pressed="true"] {
+    border-color: var(--sl-color-accent);
+    background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+    color: var(--sl-color-white);
+  }
+
+  .pg-chip[aria-pressed="true"] .pg-chip-key {
+    color: var(--sl-color-text-accent);
+  }
+
+  /* Default-collapsed category weighting disclosure */
+  .pg-weights {
+    margin-top: 0.2rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.45rem;
+    background: var(--sl-color-bg-nav);
+  }
+
+  .pg-weights__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.775rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+  }
+
+  .pg-weights__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .pg-weights__summary::before {
+    content: "▸";
+    margin-inline-end: 0.35rem;
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+    display: inline-block;
+    transition: transform 0.15s ease;
+  }
+
+  .pg-weights[open] > .pg-weights__summary::before {
+    transform: rotate(90deg);
+  }
+
+  .pg-weights__summary > span:first-child {
+    margin-inline-end: auto;
+  }
+
+  .pg-weights__desc {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-weights__panel {
+    border-top: 1px solid var(--sl-color-hairline);
+    padding: 0.6rem 0.7rem;
+  }
+
+  .pg-weights__panel :global(.pg-weights__empty) {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .pg-weights__panel :global(.pg-weight-rows) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem 0.9rem;
+    gap: 0.45rem 0.85rem;
+  }
+
+  @media (max-width: 38rem) {
+    .pg-weights__panel :global(.pg-weight-rows) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .pg-weights__panel :global(.pg-weight-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  .pg-weights__panel :global(.pg-weight-info) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--sl-color-white);
+    min-width: 4.5rem;
+  }
+
+  .pg-weights__panel :global(.pg-weight-info code) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.74rem;
+    color: var(--sl-color-text-accent);
+  }
+
+  .pg-weights__panel :global(.pg-weight-share) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+    margin-inline-end: auto;
+  }
+
+  .pg-weights__panel :global(.pg-stepper) {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.35rem;
+    background: var(--sl-color-bg);
+    overflow: hidden;
+  }
+
+  .pg-weights__panel :global(.pg-step-btn) {
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-1);
+    width: 1.5rem;
+    height: 1.45rem;
+    font-size: 0.82rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .pg-weights__panel :global(.pg-step-btn:hover:not(:disabled)) {
+    background: var(--sl-color-gray-6);
+  }
+
+  .pg-weights__panel :global(.pg-step-btn:disabled) {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .pg-weights__panel :global(.pg-step-val) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.73rem;
+    min-width: 1.9rem;
+    text-align: center;
+    color: var(--sl-color-white);
+    border-inline: 1px solid var(--sl-color-hairline);
+  }
+
+  .pg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem 0.85rem;
   }
 
   @media (max-width: 36rem) {
-    .pg-controls {
+    .pg-grid {
       grid-template-columns: 1fr;
     }
 
@@ -981,280 +1479,194 @@ const snippets = [
   .pg-field {
     display: flex;
     flex-direction: column;
-    gap: 0.38rem;
-    min-width: 0;
-  }
-
-  .pg-field--full {
-    grid-column: 1 / -1;
-  }
-
-  .pg-label-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .pg-label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--sl-color-gray-1);
-  }
-
-  .pg-label code {
-    font-family: var(--__sl-font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    padding: 0.08rem 0.32rem;
-    border-radius: 0.25rem;
-    background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
-    color: var(--sl-color-text-accent);
-  }
-
-  .pg-hint {
-    font-size: 0.74rem;
-    color: var(--sl-color-gray-3);
-    margin-inline-end: auto;
-  }
-
-  .pg-text-btn {
-    border: 0;
-    background: transparent;
-    color: var(--sl-color-text-accent);
-    font-size: 0.74rem;
-    padding: 0.1rem 0.25rem;
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .pg-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .pg-chip {
-    display: inline-flex;
-    align-items: center;
     gap: 0.3rem;
-    border: 1px solid var(--sl-color-hairline-light);
-    background: var(--sl-color-bg);
-    color: var(--sl-color-gray-2);
-    border-radius: 0.45rem;
-    padding: 0.28rem 0.56rem;
-    font-size: 0.78rem;
-    cursor: pointer;
-    transition:
-      border-color 0.16s ease,
-      color 0.16s ease,
-      background-color 0.16s ease;
-  }
-
-  .pg-chip-key {
-    font-family: var(--__sl-font-mono);
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--sl-color-gray-3);
-  }
-
-  .pg-chip:hover {
-    border-color: color-mix(in srgb, var(--sl-color-accent) 45%, transparent);
-    color: var(--sl-color-white);
-  }
-
-  .pg-chip[aria-pressed="true"] {
-    border-color: var(--sl-color-accent);
-    background: color-mix(in srgb, var(--sl-color-accent) 16%, transparent);
-    color: var(--sl-color-white);
-  }
-
-  .pg-chip[aria-pressed="true"] .pg-chip-key {
-    color: var(--sl-color-text-accent);
+    min-width: 0;
   }
 
   .pg-segment {
     display: inline-flex;
-    padding: 0.2rem;
-    border-radius: 0.5rem;
+    padding: 0.16rem;
+    border-radius: 0.375rem;
     border: 1px solid var(--sl-color-hairline-light);
-    background: var(--sl-color-bg);
-    gap: 0.2rem;
+    background: var(--sl-color-bg-nav);
+    gap: 0.16rem;
   }
 
   .pg-segment button {
     flex: 1;
     border: 0;
     background: transparent;
-    color: var(--sl-color-gray-2);
+    color: var(--sl-color-gray-3);
     font-family: var(--__sl-font-mono);
-    font-size: 0.78rem;
-    font-weight: 500;
-    padding: 0.3rem 0.5rem;
-    border-radius: 0.35rem;
+    font-size: 0.76rem;
+    padding: 0.28rem 0.45rem;
+    border-radius: 0.25rem;
     cursor: pointer;
     transition:
-      background-color 0.16s ease,
-      color 0.16s ease;
+      background-color 0.15s ease,
+      color 0.15s ease;
   }
 
   .pg-segment button[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--sl-color-accent) 20%, transparent);
-    color: var(--sl-color-text-accent);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
     font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
   }
 
   .pg-warning {
     margin: 0;
     font-size: 0.78rem;
-    color: #fbbf24;
-    background: rgba(245, 158, 11, 0.1);
-    border: 1px solid rgba(245, 158, 11, 0.26);
-    border-radius: 0.45rem;
-    padding: 0.45rem 0.7rem;
+    color: #d99326;
+    border-inline-start: 2px solid #d99326;
+    padding: 0.25rem 0.65rem;
   }
 
-  :global(:root[data-theme="light"]) .pg-warning {
-    color: #92400e;
-    background: rgba(245, 158, 11, 0.1);
-    border-color: rgba(217, 119, 6, 0.3);
-  }
-
-  .pg-url-box {
-    border-radius: 0.55rem;
-    border: 1px solid var(--sl-color-hairline-light);
-    background: var(--sl-color-bg);
-    padding: 0.6rem 0.75rem;
+  .pg-url-bar {
     display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.48rem 0.7rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
   }
 
-  .pg-url-label {
-    font-size: 0.72rem;
+  .pg-url-tag {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.7rem;
     font-weight: 600;
     color: var(--sl-color-gray-3);
-  }
-
-  .pg-url-row {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    flex-wrap: wrap;
   }
 
   .pg-url-text {
     flex: 1 1 12rem;
     font-family: var(--__sl-font-mono);
-    font-size: 0.8rem;
-    color: var(--sl-color-text-accent);
+    font-size: 0.79rem;
+    color: var(--sl-color-white);
     overflow-wrap: anywhere;
     background: transparent;
     padding: 0;
   }
 
-  .pg-copy-btn {
+  .pg-quiet-btn {
     border: 1px solid var(--sl-color-hairline-light);
-    background: color-mix(in srgb, var(--sl-color-accent) 8%, transparent);
-    color: var(--sl-color-gray-1);
-    border-radius: 0.4rem;
-    padding: 0.3rem 0.65rem;
-    font-size: 0.75rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    border-radius: 0.35rem;
+    padding: 0.22rem 0.55rem;
+    font-size: 0.73rem;
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
     transition:
-      border-color 0.16s ease,
-      color 0.16s ease,
-      background-color 0.16s ease;
+      border-color 0.15s ease,
+      color 0.15s ease;
   }
 
-  .pg-copy-btn:hover,
-  .pg-copy-btn[data-copied="true"] {
+  .pg-quiet-btn:hover,
+  .pg-quiet-btn[data-copied="true"] {
     border-color: var(--sl-color-accent);
     color: var(--sl-color-text-accent);
-    background: color-mix(in srgb, var(--sl-color-accent) 16%, transparent);
   }
 
-  .pg-copy-btn--sm {
-    padding: 0.22rem 0.55rem;
-    font-size: 0.72rem;
-  }
-
-  .pg-snippet-card,
-  .pg-response {
-    border-radius: 0.6rem;
+  .pg-code-panel,
+  .pg-response-panel {
+    border-radius: 0.5rem;
     border: 1px solid var(--sl-color-hairline-light);
-    background: #141421;
+    background: var(--ec-codeBg, #171724);
     overflow: hidden;
   }
 
-  :global(:root[data-theme="light"]) .pg-snippet-card,
-  :global(:root[data-theme="light"]) .pg-response {
-    background: #ffffff;
+  :global(:root[data-theme="light"]) .pg-code-panel,
+  :global(:root[data-theme="light"]) .pg-response-panel {
+    background: #f8f8fc;
   }
 
-  .pg-snippet-bar,
-  .pg-response-head {
+  .pg-panel-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.42rem 0.7rem;
-    background: #1e1e2e;
-    border-bottom: 1px solid var(--sl-color-hairline-light);
+    padding: 0.38rem 0.65rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
   }
 
-  :global(:root[data-theme="light"]) .pg-snippet-bar,
-  :global(:root[data-theme="light"]) .pg-response-head {
-    background: #f0eff8;
+  .pg-panel-title {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
   }
 
-  .pg-snippet-tabs {
+  .pg-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 0.15rem;
   }
 
-  .pg-snippet-tab {
+  .pg-tab {
+    position: relative;
     border: 0;
     background: transparent;
     color: var(--sl-color-gray-3);
     font-size: 0.76rem;
     font-weight: 500;
-    padding: 0.26rem 0.6rem;
-    border-radius: 0.35rem;
+    padding: 0.28rem 0.55rem;
     cursor: pointer;
-    transition:
-      color 0.16s ease,
-      background-color 0.16s ease;
+    transition: color 0.15s ease;
   }
 
-  .pg-snippet-tab[aria-selected="true"] {
-    color: var(--sl-color-text-accent);
-    background: color-mix(in srgb, var(--sl-color-accent) 16%, transparent);
+  .pg-tab:hover {
+    color: var(--sl-color-white);
+  }
+
+  .pg-tab[aria-selected="true"] {
+    color: var(--sl-color-white);
     font-weight: 600;
   }
 
-  .pg-code-pre,
-  .pg-response-pre {
+  :global(:root[data-theme="light"]) .pg-tab[aria-selected="true"] {
+    color: var(--sl-color-text-accent);
+  }
+
+  .pg-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0.4rem;
+    inset-block-end: -0.39rem;
+    height: 2px;
+    background: var(--sl-color-accent);
+  }
+
+  /* Shiki dual-theme token rendering */
+  .pg-shiki-host :global(pre.shiki),
+  .pg-fallback-pre {
     margin: 0;
     padding: 0.8rem 0.95rem;
     font-family: var(--__sl-font-mono);
     font-size: 0.8rem;
-    line-height: 1.6;
-    color: var(--sl-color-gray-1);
+    line-height: 1.62;
+    background: transparent !important;
     overflow-x: auto;
     white-space: pre;
     max-height: 18rem;
   }
 
-  .pg-response-title {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--sl-color-white);
+  .pg-shiki-host :global(pre.shiki code) {
+    font-family: inherit;
+    background: transparent;
+    padding: 0;
+  }
+
+  .pg-shiki-host :global(pre.shiki span) {
+    color: var(--shiki-dark);
+  }
+
+  :global(:root[data-theme="light"]) .pg-shiki-host :global(pre.shiki span) {
+    color: var(--shiki-light);
   }
 
   .pg-meta {
@@ -1265,7 +1677,7 @@ const snippets = [
   }
 
   .pg-meta :global(.pg-meta-idle) {
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     color: var(--sl-color-gray-3);
   }
 
@@ -1273,64 +1685,42 @@ const snippets = [
     font-family: var(--__sl-font-mono);
     font-size: 0.7rem;
     font-weight: 600;
-    padding: 0.16rem 0.5rem;
-    border-radius: 999px;
+    padding: 0.12rem 0.42rem;
+    border-radius: 0.3rem;
   }
 
   .pg-meta :global(.pg-pill--ok) {
-    color: #34d399;
-    background: rgba(16, 185, 129, 0.15);
-    border: 1px solid rgba(16, 185, 129, 0.28);
-  }
-
-  :global(:root[data-theme="light"]) .pg-meta :global(.pg-pill--ok) {
-    color: #047857;
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.28);
+    color: #2f9e6b;
+    background: color-mix(in srgb, #2f9e6b 12%, transparent);
   }
 
   .pg-meta :global(.pg-pill--warn) {
-    color: #fbbf24;
-    background: rgba(245, 158, 11, 0.16);
-    border: 1px solid rgba(245, 158, 11, 0.3);
-  }
-
-  :global(:root[data-theme="light"]) .pg-meta :global(.pg-pill--warn) {
-    color: #92400e;
-    background: rgba(245, 158, 11, 0.14);
-    border: 1px solid rgba(217, 119, 6, 0.3);
+    color: #d99326;
+    background: color-mix(in srgb, #d99326 14%, transparent);
   }
 
   .pg-meta :global(.pg-pill--err) {
-    color: #fb7185;
-    background: rgba(244, 63, 94, 0.15);
-    border: 1px solid rgba(244, 63, 94, 0.3);
-  }
-
-  :global(:root[data-theme="light"]) .pg-meta :global(.pg-pill--err) {
-    color: #be123c;
-    background: rgba(244, 63, 94, 0.12);
-    border: 1px solid rgba(225, 29, 72, 0.28);
+    color: #e05263;
+    background: color-mix(in srgb, #e05263 14%, transparent);
   }
 
   .pg-meta :global(.pg-pill--muted) {
-    color: var(--sl-color-gray-2);
-    background: color-mix(in srgb, var(--sl-color-accent) 11%, transparent);
-    border: 1px solid color-mix(in srgb, var(--sl-color-accent) 20%, transparent);
+    color: var(--sl-color-gray-3);
+    background: var(--sl-color-gray-6);
   }
 
   .pg-quote-preview {
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--sl-color-hairline-light);
-    background: color-mix(in srgb, var(--sl-color-accent) 6%, transparent);
+    padding: 0.75rem 0.95rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0.3rem;
   }
 
   .pg-quote-text {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     font-weight: 500;
     color: var(--sl-color-white);
     line-height: 1.6;
@@ -1342,14 +1732,13 @@ const snippets = [
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    font-size: 0.78rem;
+    font-size: 0.77rem;
     color: var(--sl-color-gray-3);
   }
 
   .pg-quote-link {
     color: var(--sl-color-text-accent);
     text-decoration: none;
-    font-weight: 500;
   }
 
   .pg-quote-link:hover {
@@ -1357,19 +1746,16 @@ const snippets = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pg-preset-btn,
+    .pg-preset,
     .pg-endpoint-input,
     .pg-input,
     .pg-send-btn,
     .pg-chip,
     .pg-segment button,
-    .pg-copy-btn,
-    .pg-snippet-tab {
+    .pg-quiet-btn,
+    .pg-tab,
+    .pg-weights__summary::before {
       transition: none;
-    }
-
-    .pg-send-btn:hover:not(:disabled) {
-      transform: none;
     }
   }
 </style>

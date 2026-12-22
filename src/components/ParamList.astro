@@ -1,0 +1,35 @@
+---
+interface Props {
+  title?: string;
+}
+const { title } = Astro.props;
+---
+
+<div class="param-list not-content">
+  {title && <div class="param-list__heading">{title}</div>}
+  <div class="param-list__items">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .param-list {
+    margin-block: 1rem 1.5rem;
+    border-top: 1px solid var(--sl-color-hairline-light);
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+  }
+
+  .param-list__heading {
+    padding: 0.6rem 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--sl-color-gray-3);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .param-list__items {
+    display: flex;
+    flex-direction: column;
+  }
+</style>
