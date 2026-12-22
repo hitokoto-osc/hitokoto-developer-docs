@@ -111,6 +111,17 @@ const extraBundlePages = [
       "稳定错误码对照",
     ],
   },
+  {
+    source: "docs/bundle/explorer.md",
+    paths: ["/bundle/explorer/"],
+    title: "在线解析器 | 一言开发者中心",
+    anchors: [
+      "使用说明与校验机制",
+      "三种数据源模式",
+      "按需流式解码与-eof-完整性验证",
+      "常见问题排查",
+    ],
+  },
 ];
 
 const allPages = [

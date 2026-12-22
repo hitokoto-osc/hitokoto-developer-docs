@@ -127,7 +127,7 @@ export default defineConfig({
             "sentence/migration",
           ],
         },
-        { label: "语句包", items: ["bundle", "bundle/parser"] },
+        { label: "语句包", items: ["bundle", "bundle/parser", "bundle/explorer"] },
         { label: "核心接口", items: ["core", "core/interface"] },
       ],
       expressiveCode: {

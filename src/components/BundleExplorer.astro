@@ -1,0 +1,2376 @@
+---
+import { OFFICIAL_PRESETS } from "../lib/bundle-explorer-runtime";
+---
+
+<hitokoto-bundle-explorer class="not-content" data-pagefind-ignore>
+  <div class="be-root">
+    <!-- Top bar & source mode tabs -->
+    <div class="be-topbar">
+      <div class="be-heading-group">
+        <span class="be-heading">语句包在线解析器</span>
+        <span class="be-engine-badge">@hitokoto/bundle-parser 0.2.0</span>
+      </div>
+      <div class="be-source-tabs" role="tablist" aria-label="数据源类型">
+        <button
+          type="button"
+          role="tab"
+          class="be-source-tab"
+          data-source-tab="official"
+          aria-selected="true"
+        >
+          官方在线源
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="be-source-tab"
+          data-source-tab="custom"
+          aria-selected="false"
+        >
+          自定义 URL
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="be-source-tab"
+          data-source-tab="local"
+          aria-selected="false"
+        >
+          本地文件 / 目录
+        </button>
+      </div>
+    </div>
+
+    <!-- Source Panel: Official -->
+    <div class="be-source-panel" data-source-panel="official">
+      <div class="be-preset-row">
+        <div class="be-presets" role="group" aria-label="官方镜像策略">
+          {OFFICIAL_PRESETS.map((preset, index) => (
+            <button
+              type="button"
+              class="be-preset"
+              data-official-preset={preset.id}
+              aria-pressed={index === 0 ? "true" : "false"}
+            >
+              {preset.shortLabel}
+            </button>
+          ))}
+        </div>
+        <button type="button" class="be-primary-btn" data-action="load-official">
+          <span data-role="official-btn-label">加载清单</span>
+        </button>
+      </div>
+      <div class="be-url-summary" data-role="official-url-summary">
+        <div class="be-url-line">
+          <span class="be-url-k">index</span>
+          <code data-role="official-index-url">{OFFICIAL_PRESETS[0].index}</code>
+        </div>
+        <div class="be-url-line">
+          <span class="be-url-k">files</span>
+          <code data-role="official-files-url">{OFFICIAL_PRESETS[0].files}</code>
+        </div>
+      </div>
+      <p class="be-source-note" data-role="official-note">
+        {OFFICIAL_PRESETS[0].note}
+      </p>
+    </div>
+
+    <!-- Source Panel: Custom URL -->
+    <div class="be-source-panel" data-source-panel="custom" hidden>
+      <div class="be-custom-grid">
+        <div class="be-field">
+          <label class="be-label" for="be-custom-index">
+            清单地址 <code>index</code>
+          </label>
+          <input
+            id="be-custom-index"
+            type="url"
+            class="be-input"
+            data-field="custom-index"
+            value="https://sentences-bundle.hitokoto.cn/version.json"
+            placeholder="https://example.com/sentences-bundle/version.json"
+            spellcheck="false"
+          />
+        </div>
+        <div class="be-field">
+          <label class="be-label" for="be-custom-files">
+            数据文件基址模板 <code>files</code>（可选）
+          </label>
+          <input
+            id="be-custom-files"
+            type="url"
+            class="be-input"
+            data-field="custom-files"
+            placeholder="留空默认沿用 index 目录；支持 {bundle_version} 占位符"
+            spellcheck="false"
+          />
+        </div>
+      </div>
+      <div class="be-custom-actions">
+        <p class="be-source-note">
+          远端服务器需返回 <code>Access-Control-Allow-Origin</code> 响应头，且 URL
+          不得含内嵌用户名/密码。
+        </p>
+        <button type="button" class="be-primary-btn" data-action="load-custom">
+          <span data-role="custom-btn-label">加载远端语句包</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Source Panel: Local File / Directory -->
+    <div class="be-source-panel" data-source-panel="local" hidden>
+      <div class="be-dropzone" data-role="dropzone" data-dragover="false">
+        <div class="be-dropzone-text">
+          <strong>拖拽本地语句包目录或 JSON 文件到此处</strong>
+          <span>
+            支持完整 <code>sentences-bundle/</code> 目录（含 <code>version.json</code> +
+            <code>sentences/</code>，执行完整 EOF SHA-256 校验），也支持拖入单个分类
+            <code>*.json</code> 文件快速预览。
+          </span>
+        </div>
+        <div class="be-dropzone-actions">
+          <button type="button" class="be-primary-btn" data-action="pick-dir">
+            选择语句包目录
+          </button>
+          <button type="button" class="be-secondary-btn" data-action="pick-files">
+            选择 JSON 文件
+          </button>
+        </div>
+        <span class="be-privacy-note">
+          纯前端离线解析 · 通过 <code>File.stream()</code> 本地流式解码，文件不会上传至任何服务器
+        </span>
+        <input type="file" data-role="dir-input" multiple hidden aria-label="选择本地语句包目录" />
+        <input
+          type="file"
+          data-role="file-input"
+          accept=".json,application/json"
+          multiple
+          hidden
+          aria-label="选择本地 JSON 文件"
+        />
+      </div>
+      <div class="be-local-summary" data-role="local-summary" hidden></div>
+    </div>
+
+    <!-- Manifest Metadata Strip -->
+    <div class="be-manifest" data-role="manifest-strip" hidden>
+      <div class="be-manifest-pills" data-role="manifest-pills"></div>
+      <button
+        type="button"
+        class="be-quiet-btn"
+        data-action="toggle-manifest-json"
+        aria-expanded="false"
+      >
+        查看 version.json
+      </button>
+    </div>
+
+    <!-- Collapsible Raw Manifest JSON -->
+    <div class="be-manifest-json" data-role="manifest-json-panel" hidden>
+      <div class="be-subpanel-bar">
+        <span class="be-subpanel-title">version.json 清单原文</span>
+        <button type="button" class="be-quiet-btn" data-action="copy-manifest">
+          复制清单
+        </button>
+      </div>
+      <pre class="be-pre" data-role="manifest-json-code"></pre>
+    </div>
+
+    <!-- Error Panel -->
+    <div class="be-error-panel" data-role="error-panel" role="alert" hidden>
+      <div class="be-error-head">
+        <span class="be-error-code" data-role="error-code"></span>
+        <strong class="be-error-title" data-role="error-title"></strong>
+        <button type="button" class="be-quiet-btn be-error-retry" data-action="retry">
+          重试
+        </button>
+      </div>
+      <p class="be-error-detail" data-role="error-detail"></p>
+      <div class="be-error-meta" data-role="error-meta" hidden></div>
+      <p class="be-error-hint" data-role="error-hint"></p>
+    </div>
+
+    <!-- Category Selector -->
+    <div class="be-cats-wrap" data-role="cats-wrap" hidden>
+      <div class="be-cats-head">
+        <span class="be-label">句子分类（点击按需流式加载并执行 EOF 校验）</span>
+        <span class="be-cats-note" data-role="cats-note"></span>
+      </div>
+      <div class="be-cats" data-role="cats-grid" role="group" aria-label="句子分类"></div>
+    </div>
+
+    <!-- Category Verification Status Strip -->
+    <div class="be-verify-strip" data-role="verify-strip" data-state="idle">
+      <div class="be-verify-main" data-role="verify-main">
+        <span class="be-pill be-pill--muted">待加载</span>
+        <span class="be-verify-text">请选择数据源加载清单，或点击上方分类开始流式解码。</span>
+      </div>
+      <div class="be-verify-hash" data-role="verify-hash" hidden></div>
+    </div>
+
+    <!-- Workspace: Filter Toolbar + Master-Detail Split -->
+    <div class="be-workspace" data-role="workspace" hidden>
+      <div class="be-toolbar">
+        <input
+          type="search"
+          class="be-input be-search-input"
+          data-field="search"
+          placeholder="搜索正文、出处、作者、投稿者、ID 或 UUID..."
+          aria-label="关键词搜索"
+          spellcheck="false"
+        />
+        <div class="be-len-group">
+          <label class="be-len-label" for="be-min-len">
+            长度
+          </label>
+          <input
+            id="be-min-len"
+            type="number"
+            class="be-input be-num-input"
+            data-field="min-len"
+            min="0"
+            max="1000"
+            placeholder="最小"
+            aria-label="最小长度"
+          />
+          <span class="be-len-sep">–</span>
+          <input
+            id="be-max-len"
+            type="number"
+            class="be-input be-num-input"
+            data-field="max-len"
+            min="0"
+            max="1000"
+            placeholder="最大"
+            aria-label="最大长度"
+          />
+        </div>
+        <button type="button" class="be-quiet-btn" data-action="reset-filters" hidden>
+          清除筛选
+        </button>
+        <span class="be-count" data-role="result-count"></span>
+      </div>
+
+      <div class="be-split">
+        <!-- Left: Sentence List + Pagination -->
+        <div class="be-list-pane">
+          <div class="be-list" data-role="sentence-list" role="listbox" aria-label="句子列表"></div>
+          <div class="be-pager" data-role="pager" hidden>
+            <button type="button" class="be-quiet-btn" data-action="prev-page">
+              上一页
+            </button>
+            <span class="be-pager-info" data-role="pager-info"></span>
+            <button type="button" class="be-quiet-btn" data-action="next-page">
+              下一页
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Sentence Inspector -->
+        <div class="be-detail-pane" data-role="detail-pane">
+          <div class="be-detail-empty" data-role="detail-empty">
+            从左侧选择一条句子以查看完整字段与格式化 JSON。
+          </div>
+          <div class="be-detail-content" data-role="detail-content" hidden>
+            <div class="be-quote-card">
+              <p class="be-quote-text" data-role="detail-quote"></p>
+              <div class="be-quote-foot">
+                <span data-role="detail-origin"></span>
+                <a
+                  class="be-quote-link"
+                  data-role="detail-link"
+                  href="https://hitokoto.cn/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  主站详情 ↗
+                </a>
+              </div>
+              <div class="be-meta-chips" data-role="detail-meta"></div>
+            </div>
+
+            <div class="be-json-panel">
+              <div class="be-subpanel-bar">
+                <span class="be-subpanel-title">JSON 原始结构</span>
+                <div class="be-json-actions">
+                  <button type="button" class="be-quiet-btn" data-action="copy-text">
+                    复制正文
+                  </button>
+                  <button type="button" class="be-quiet-btn" data-action="copy-json">
+                    复制 JSON
+                  </button>
+                </div>
+              </div>
+              <div class="be-shiki-host" data-role="json-host" data-highlighted="false">
+                <pre class="be-pre" data-role="json-fallback"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</hitokoto-bundle-explorer>
+
+<script>
+  import type {
+    Bundle,
+    Category,
+    ExplorerErrorInfo,
+    LocalFileEntry,
+    Sentence,
+    SentenceRecord,
+    VersionData,
+  } from "../lib/bundle-explorer-runtime";
+
+  type SourceMode = "official" | "custom" | "local";
+  type OfficialPresetId = "jsdelivr" | "pages" | "github";
+
+  interface CachedCategoryData {
+    readonly sentences: Sentence[];
+    readonly bytes: number | null;
+    readonly sha256: string | null;
+    readonly elapsedMs: number;
+    readonly verified: boolean;
+    readonly standalone: boolean;
+  }
+
+  const PAGE_SIZE = 50;
+
+  let runtimePromise: Promise<typeof import("../lib/bundle-explorer-runtime")> | undefined;
+  function loadRuntime() {
+    if (!runtimePromise) {
+      runtimePromise = import("../lib/bundle-explorer-runtime");
+    }
+    return runtimePromise;
+  }
+
+  let shikiPromise: Promise<typeof import("../lib/playground-shiki")> | undefined;
+  function loadShiki() {
+    if (!shikiPromise) {
+      shikiPromise = import("../lib/playground-shiki");
+    }
+    return shikiPromise;
+  }
+
+  class HitokotoBundleExplorer extends HTMLElement {
+    #listeners?: AbortController;
+    #sessionToken = 0;
+    #categoryToken = 0;
+    #jsonHighlightToken = 0;
+
+    #mode: SourceMode = "official";
+    #presetId: OfficialPresetId = "jsdelivr";
+    #bundle: Bundle | null = null;
+    #categoriesMeta = new Map<string, Category>();
+    #categoryCache = new Map<string, CachedCategoryData>();
+    #activeKey: string | null = null;
+    #lastLocalEntries: LocalFileEntry[] = [];
+    #standaloneLabel: string | null = null;
+
+    #searchQuery = "";
+    #minLen = "";
+    #maxLen = "";
+    #page = 1;
+    #filtered: Sentence[] = [];
+    #selectedSentence: Sentence | null = null;
+
+    connectedCallback() {
+      this.#listeners?.abort();
+      const ac = new AbortController();
+      this.#listeners = ac;
+      const { signal } = ac;
+
+      const searchInput = this.querySelector<HTMLInputElement>('[data-field="search"]');
+      const minInput = this.querySelector<HTMLInputElement>('[data-field="min-len"]');
+      const maxInput = this.querySelector<HTMLInputElement>('[data-field="max-len"]');
+      const dirInput = this.querySelector<HTMLInputElement>('[data-role="dir-input"]');
+      if (dirInput) {
+        dirInput.setAttribute("webkitdirectory", "");
+      }
+      const fileInput = this.querySelector<HTMLInputElement>('[data-role="file-input"]');
+      const dropzone = this.querySelector<HTMLElement>('[data-role="dropzone"]');
+      const customIndexInput = this.querySelector<HTMLInputElement>('[data-field="custom-index"]');
+      const customFilesInput = this.querySelector<HTMLInputElement>('[data-field="custom-files"]');
+
+      this.addEventListener(
+        "click",
+        (event) => {
+          const target = event.target instanceof Element ? event.target.closest("button") : null;
+          if (!target || !this.contains(target)) return;
+
+          if (target.dataset.sourceTab) {
+            const tab = target.dataset.sourceTab as SourceMode;
+            this.#switchSourceTab(tab);
+            return;
+          }
+
+          if (target.dataset.officialPreset) {
+            const preset = target.dataset.officialPreset as OfficialPresetId;
+            void this.#selectOfficialPreset(preset);
+            return;
+          }
+
+          if (target.dataset.catKey) {
+            void this.#loadCategory(target.dataset.catKey);
+            return;
+          }
+
+          if (target.dataset.sentenceIdx !== undefined) {
+            const idx = Number.parseInt(target.dataset.sentenceIdx, 10);
+            if (!Number.isNaN(idx) && this.#filtered[idx]) {
+              this.#selectSentence(this.#filtered[idx]);
+              this.#syncSelectedRowHighlight(idx);
+            }
+            return;
+          }
+
+          switch (target.dataset.action) {
+            case "load-official":
+              void this.#loadOfficialBundle();
+              break;
+            case "load-custom":
+              void this.#loadCustomBundle();
+              break;
+            case "pick-dir":
+              dirInput?.click();
+              break;
+            case "pick-files":
+              fileInput?.click();
+              break;
+            case "toggle-manifest-json":
+              this.#toggleManifestJson(target);
+              break;
+            case "copy-manifest":
+              if (this.#bundle) {
+                void this.#copyText(
+                  JSON.stringify(this.#bundle.version, null, 2),
+                  target,
+                  "复制清单",
+                );
+              }
+              break;
+            case "copy-text":
+              if (this.#selectedSentence) {
+                void this.#copyText(this.#selectedSentence.hitokoto, target, "复制正文");
+              }
+              break;
+            case "copy-json":
+              if (this.#selectedSentence) {
+                void this.#copyText(
+                  JSON.stringify(this.#selectedSentence, null, 2),
+                  target,
+                  "复制 JSON",
+                );
+              }
+              break;
+            case "reset-filters":
+              this.#searchQuery = "";
+              this.#minLen = "";
+              this.#maxLen = "";
+              this.#page = 1;
+              if (searchInput) searchInput.value = "";
+              if (minInput) minInput.value = "";
+              if (maxInput) maxInput.value = "";
+              this.#applyFilters();
+              break;
+            case "prev-page":
+              if (this.#page > 1) {
+                this.#page -= 1;
+                this.#renderList();
+              }
+              break;
+            case "next-page": {
+              const totalPages = Math.max(1, Math.ceil(this.#filtered.length / PAGE_SIZE));
+              if (this.#page < totalPages) {
+                this.#page += 1;
+                this.#renderList();
+              }
+              break;
+            }
+            case "retry":
+              this.#retryLast();
+              break;
+          }
+        },
+        { signal },
+      );
+
+      searchInput?.addEventListener(
+        "input",
+        () => {
+          this.#searchQuery = searchInput.value;
+          this.#page = 1;
+          this.#applyFilters();
+        },
+        { signal },
+      );
+
+      minInput?.addEventListener(
+        "input",
+        () => {
+          this.#minLen = minInput.value;
+          this.#page = 1;
+          this.#applyFilters();
+        },
+        { signal },
+      );
+
+      maxInput?.addEventListener(
+        "input",
+        () => {
+          this.#maxLen = maxInput.value;
+          this.#page = 1;
+          this.#applyFilters();
+        },
+        { signal },
+      );
+
+      for (const input of [customIndexInput, customFilesInput]) {
+        input?.addEventListener(
+          "keydown",
+          (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void this.#loadCustomBundle();
+            }
+          },
+          { signal },
+        );
+      }
+
+      dirInput?.addEventListener(
+        "change",
+        async () => {
+          const { collectInputFiles } = await loadRuntime();
+          const entries = collectInputFiles(dirInput.files);
+          dirInput.value = "";
+          if (entries.length > 0) {
+            void this.#loadLocalEntries(entries);
+          }
+        },
+        { signal },
+      );
+
+      fileInput?.addEventListener(
+        "change",
+        async () => {
+          const { collectInputFiles } = await loadRuntime();
+          const entries = collectInputFiles(fileInput.files);
+          fileInput.value = "";
+          if (entries.length > 0) {
+            void this.#loadLocalEntries(entries);
+          }
+        },
+        { signal },
+      );
+
+      if (dropzone) {
+        dropzone.addEventListener(
+          "dragover",
+          (e) => {
+            e.preventDefault();
+            dropzone.dataset.dragover = "true";
+          },
+          { signal },
+        );
+        dropzone.addEventListener(
+          "dragleave",
+          (e) => {
+            if (!dropzone.contains(e.relatedTarget as Node | null)) {
+              dropzone.dataset.dragover = "false";
+            }
+          },
+          { signal },
+        );
+        dropzone.addEventListener(
+          "drop",
+          async (e) => {
+            e.preventDefault();
+            dropzone.dataset.dragover = "false";
+            if (!e.dataTransfer) return;
+            const { collectDroppedFiles } = await loadRuntime();
+            const entries = await collectDroppedFiles(e.dataTransfer);
+            if (entries.length > 0) {
+              void this.#loadLocalEntries(entries);
+            }
+          },
+          { signal },
+        );
+      }
+
+      // Auto-load lightweight manifest (~5 KB) on mount unless opted out
+      if (this.dataset.autoload !== "false") {
+        void this.#loadOfficialBundle();
+      }
+    }
+
+    disconnectedCallback() {
+      this.#listeners?.abort();
+      this.#sessionToken += 1;
+      this.#categoryToken += 1;
+    }
+
+    #switchSourceTab(mode: SourceMode) {
+      this.#mode = mode;
+      this.querySelectorAll<HTMLButtonElement>("[data-source-tab]").forEach((btn) => {
+        btn.setAttribute("aria-selected", btn.dataset.sourceTab === mode ? "true" : "false");
+      });
+      this.querySelectorAll<HTMLElement>("[data-source-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.sourcePanel !== mode;
+      });
+      this.#hideError();
+    }
+
+    async #selectOfficialPreset(presetId: OfficialPresetId) {
+      this.#presetId = presetId;
+      const { OFFICIAL_PRESETS } = await loadRuntime();
+      const preset = OFFICIAL_PRESETS.find((p) => p.id === presetId) ?? OFFICIAL_PRESETS[0];
+
+      this.querySelectorAll<HTMLButtonElement>("[data-official-preset]").forEach((btn) => {
+        btn.setAttribute(
+          "aria-pressed",
+          btn.dataset.officialPreset === presetId ? "true" : "false",
+        );
+      });
+      const indexEl = this.querySelector<HTMLElement>('[data-role="official-index-url"]');
+      const filesEl = this.querySelector<HTMLElement>('[data-role="official-files-url"]');
+      const noteEl = this.querySelector<HTMLElement>('[data-role="official-note"]');
+      if (indexEl) indexEl.textContent = preset.index;
+      if (filesEl) filesEl.textContent = preset.files;
+      if (noteEl) noteEl.textContent = preset.note;
+
+      void this.#loadOfficialBundle();
+    }
+
+    #resetLoadedState() {
+      this.#bundle = null;
+      this.#categoriesMeta.clear();
+      this.#categoryCache.clear();
+      this.#activeKey = null;
+      this.#standaloneLabel = null;
+      this.#filtered = [];
+      this.#selectedSentence = null;
+      this.#page = 1;
+
+      const manifestStrip = this.querySelector<HTMLElement>('[data-role="manifest-strip"]');
+      const manifestJson = this.querySelector<HTMLElement>('[data-role="manifest-json-panel"]');
+      const catsWrap = this.querySelector<HTMLElement>('[data-role="cats-wrap"]');
+      const workspace = this.querySelector<HTMLElement>('[data-role="workspace"]');
+      const toggleBtn = this.querySelector<HTMLButtonElement>(
+        '[data-action="toggle-manifest-json"]',
+      );
+
+      if (manifestStrip) manifestStrip.hidden = true;
+      if (manifestJson) manifestJson.hidden = true;
+      if (catsWrap) catsWrap.hidden = true;
+      if (workspace) workspace.hidden = true;
+      if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
+    }
+
+    async #loadOfficialBundle() {
+      const token = ++this.#sessionToken;
+      this.#categoryToken += 1;
+      const { OFFICIAL_PRESETS, openBundle, describeExplorerError } = await loadRuntime();
+      if (!this.isConnected || token !== this.#sessionToken) return;
+
+      const preset = OFFICIAL_PRESETS.find((p) => p.id === this.#presetId) ?? OFFICIAL_PRESETS[0];
+      const btn = this.querySelector<HTMLButtonElement>('[data-action="load-official"]');
+      const btnLabel = this.querySelector<HTMLElement>('[data-role="official-btn-label"]');
+      if (btn) btn.disabled = true;
+      if (btnLabel) btnLabel.textContent = "加载中...";
+
+      this.#hideError();
+      this.#resetLoadedState();
+      this.#setVerifyStrip("streaming", "正在拉取清单 version.json 与分类元数据...", null);
+
+      try {
+        const bundle = await openBundle(
+          { index: preset.index, files: preset.files },
+          { timeoutMs: 15000 },
+        );
+        if (!this.isConnected || token !== this.#sessionToken) return;
+        await this.#finishOpenBundle(bundle, token);
+      } catch (err) {
+        if (!this.isConnected || token !== this.#sessionToken) return;
+        this.#showError(describeExplorerError(err, "official"));
+        this.#setVerifyStrip("error", "清单加载失败，详见上方错误诊断。", null);
+      } finally {
+        if (this.isConnected && token === this.#sessionToken) {
+          if (btn) btn.disabled = false;
+          if (btnLabel) btnLabel.textContent = this.#bundle ? "重新拉取" : "加载清单";
+        }
+      }
+    }
+
+    async #loadCustomBundle() {
+      const token = ++this.#sessionToken;
+      this.#categoryToken += 1;
+      const { openBundle, describeExplorerError } = await loadRuntime();
+      if (!this.isConnected || token !== this.#sessionToken) return;
+
+      const indexInput = this.querySelector<HTMLInputElement>('[data-field="custom-index"]');
+      const filesInput = this.querySelector<HTMLInputElement>('[data-field="custom-files"]');
+      const indexUrl = indexInput?.value.trim() ?? "";
+      const filesUrl = filesInput?.value.trim() ?? "";
+
+      const btn = this.querySelector<HTMLButtonElement>('[data-action="load-custom"]');
+      const btnLabel = this.querySelector<HTMLElement>('[data-role="custom-btn-label"]');
+      if (btn) btn.disabled = true;
+      if (btnLabel) btnLabel.textContent = "加载中...";
+
+      this.#hideError();
+      this.#resetLoadedState();
+      this.#setVerifyStrip("streaming", "正在连接远端地址并校验 version.json...", null);
+
+      try {
+        const source = filesUrl ? { index: indexUrl, files: filesUrl } : { index: indexUrl };
+        const bundle = await openBundle(source, { timeoutMs: 15000 });
+        if (!this.isConnected || token !== this.#sessionToken) return;
+        await this.#finishOpenBundle(bundle, token);
+      } catch (err) {
+        if (!this.isConnected || token !== this.#sessionToken) return;
+        this.#showError(describeExplorerError(err, "custom"));
+        this.#setVerifyStrip("error", "远端语句包加载失败，详见上方错误诊断。", null);
+      } finally {
+        if (this.isConnected && token === this.#sessionToken) {
+          if (btn) btn.disabled = false;
+          if (btnLabel) btnLabel.textContent = "加载远端语句包";
+        }
+      }
+    }
+
+    async #loadLocalEntries(entries: LocalFileEntry[]) {
+      const token = ++this.#sessionToken;
+      this.#categoryToken += 1;
+      this.#lastLocalEntries = entries;
+
+      const {
+        normalizeLocalFiles,
+        createLocalCustomSource,
+        decodeStandaloneSentenceFile,
+        openBundle,
+        describeExplorerError,
+        formatBytes,
+      } = await loadRuntime();
+      if (!this.isConnected || token !== this.#sessionToken) return;
+
+      this.#hideError();
+      this.#resetLoadedState();
+
+      const filesMap = normalizeLocalFiles(entries);
+      const localSummary = this.querySelector<HTMLElement>('[data-role="local-summary"]');
+
+      // Mode 1: Full bundle directory / multi-file drop containing version.json
+      if (filesMap.has("version.json")) {
+        if (localSummary) {
+          localSummary.textContent = `已载入本地语句包：共 ${filesMap.size} 个文件（检测到 version.json，启用完整 EOF SHA-256 校验）`;
+          localSummary.hidden = false;
+        }
+        this.#setVerifyStrip("streaming", "正在本地离线解析 version.json 与分类表...", null);
+
+        try {
+          const customSource = createLocalCustomSource(filesMap);
+          const bundle = await openBundle({ source: customSource });
+          if (!this.isConnected || token !== this.#sessionToken) return;
+          await this.#finishOpenBundle(bundle, token);
+        } catch (err) {
+          if (!this.isConnected || token !== this.#sessionToken) return;
+          this.#showError(describeExplorerError(err, "local"));
+          this.#setVerifyStrip("error", "本地语句包清单校验失败。", null);
+        }
+        return;
+      }
+
+      // Mode 2: Standalone sentence JSON file (no version.json)
+      const jsonFile = [...filesMap.entries()].find(([name]) =>
+        name.toLowerCase().endsWith(".json"),
+      );
+      if (!jsonFile) {
+        this.#showError({
+          code: "Io",
+          title: "未找到可解析的 JSON 文件",
+          detail: "所选文件或目录中既无 version.json，也无 .json 语句文件。",
+          hint: "请选择完整的 sentences-bundle 目录，或单个分类句子文件（如 a.json）。",
+        });
+        this.#setVerifyStrip("error", "未检测到有效的语句包文件。", null);
+        return;
+      }
+
+      const [fileName, file] = jsonFile;
+      this.#standaloneLabel = fileName;
+      if (localSummary) {
+        localSummary.textContent = `单文件离线模式：${fileName}（${formatBytes(file.size)} · 无 version.json，跳过清单 SHA-256 校验）`;
+        localSummary.hidden = false;
+      }
+      this.#setVerifyStrip("streaming", `正在通过 JsDecoder 流式解码 ${fileName}...`, null);
+
+      try {
+        const result = await decodeStandaloneSentenceFile(file, (count, bytesRead) => {
+          if (!this.isConnected || token !== this.#sessionToken) return;
+          this.#setVerifyStrip(
+            "streaming",
+            `流式解码中 · 已解码 ${count.toLocaleString()} 条（${formatBytes(bytesRead)}）`,
+            null,
+          );
+        });
+        if (!this.isConnected || token !== this.#sessionToken) return;
+
+        const key = "__standalone__";
+        this.#categoryCache.set(key, {
+          sentences: result.sentences,
+          bytes: result.bytes,
+          sha256: null,
+          elapsedMs: result.elapsedMs,
+          verified: false,
+          standalone: true,
+        });
+        this.#activeKey = key;
+        this.#setVerifyStrip(
+          "standalone",
+          `${fileName} · 已解码 ${result.sentences.length.toLocaleString()} 条 · ${formatBytes(result.bytes)} · ${result.elapsedMs} ms（无清单摘要）`,
+          null,
+        );
+        this.#showWorkspaceWithCurrentCategory();
+      } catch (err) {
+        if (!this.isConnected || token !== this.#sessionToken) return;
+        this.#showError(describeExplorerError(err, "local"));
+        this.#setVerifyStrip("error", `${fileName} 流式解码失败（已丢弃暂定记录）。`, null);
+      }
+    }
+
+    async #finishOpenBundle(bundle: Bundle, token: number) {
+      const { formatBytes, formatTimestamp } = await loadRuntime();
+      this.#bundle = bundle;
+
+      // Load categories.json if available (non-fatal if local user only dropped version.json + a few sentence files)
+      try {
+        const cats = await bundle.categories();
+        if (!this.isConnected || token !== this.#sessionToken) return;
+        for (const cat of cats) {
+          this.#categoriesMeta.set(cat.key, cat);
+        }
+      } catch {
+        // Keep going with version.sentences labels if categories.json wasn't dropped locally
+      }
+
+      if (!this.isConnected || token !== this.#sessionToken) return;
+      this.#renderManifest(bundle.version, formatBytes, formatTimestamp);
+      this.#renderCategories(bundle.version.sentences, formatBytes);
+      this.#setVerifyStrip(
+        "idle",
+        `清单 v${bundle.version.bundle_version} 已校验就绪（${bundle.version.sentences.length} 个分类），点击上方任意分类开始按需流式加载。`,
+        null,
+      );
+    }
+
+    #renderManifest(
+      version: VersionData,
+      formatBytes: (n: number | null | undefined) => string,
+      formatTimestamp: (v: number | string | null | undefined) => string,
+    ) {
+      const strip = this.querySelector<HTMLElement>('[data-role="manifest-strip"]');
+      const pillsHost = this.querySelector<HTMLElement>('[data-role="manifest-pills"]');
+      const rawCode = this.querySelector<HTMLElement>('[data-role="manifest-json-code"]');
+
+      if (pillsHost) {
+        pillsHost.replaceChildren();
+        const totalSize = version.sentences.reduce((sum, rec) => sum + (rec.size ?? 0), 0);
+        const hasIntegrity = version.sentences.some((rec) => Boolean(rec.sha256));
+        const items: Array<{ label: string; cls: string }> = [
+          { label: `句库 v${version.bundle_version}`, cls: "be-pill--accent" },
+          { label: `协议 ${version.protocol_version}`, cls: "be-pill--muted" },
+          { label: `更新于 ${formatTimestamp(version.updated_at)}`, cls: "be-pill--muted" },
+          {
+            label:
+              totalSize > 0
+                ? `${version.sentences.length} 分类 · ${formatBytes(totalSize)}`
+                : `${version.sentences.length} 分类`,
+            cls: "be-pill--muted",
+          },
+          {
+            label: hasIntegrity ? "SHA-256 校验可用" : "协议 1.0.0（无摘要）",
+            cls: hasIntegrity ? "be-pill--ok" : "be-pill--muted",
+          },
+        ];
+        for (const item of items) {
+          const span = document.createElement("span");
+          span.className = `be-pill ${item.cls}`;
+          span.textContent = item.label;
+          pillsHost.append(span);
+        }
+      }
+
+      if (rawCode) {
+        rawCode.textContent = JSON.stringify(version, null, 2);
+      }
+      if (strip) strip.hidden = false;
+    }
+
+    #renderCategories(
+      records: readonly SentenceRecord[],
+      formatBytes: (n: number | null | undefined) => string,
+    ) {
+      const wrap = this.querySelector<HTMLElement>('[data-role="cats-wrap"]');
+      const grid = this.querySelector<HTMLElement>('[data-role="cats-grid"]');
+      const note = this.querySelector<HTMLElement>('[data-role="cats-note"]');
+      if (!grid) return;
+
+      grid.replaceChildren();
+      for (const rec of records) {
+        const cached = this.#categoryCache.get(rec.key);
+        const meta = this.#categoriesMeta.get(rec.key);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "be-cat-btn";
+        btn.dataset.catKey = rec.key;
+        btn.setAttribute("aria-pressed", this.#activeKey === rec.key ? "true" : "false");
+        if (meta?.desc) btn.title = `${meta.desc} (${rec.path})`;
+
+        const keyEl = document.createElement("span");
+        keyEl.className = "be-cat-key";
+        keyEl.textContent = rec.key;
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "be-cat-name";
+        nameEl.textContent = rec.name;
+
+        const subEl = document.createElement("span");
+        subEl.className = cached?.verified ? "be-cat-sub be-cat-sub--ok" : "be-cat-sub";
+        if (cached) {
+          subEl.textContent = cached.verified
+            ? `✓ ${cached.sentences.length.toLocaleString()}`
+            : `${cached.sentences.length.toLocaleString()}`;
+        } else if (rec.size != null) {
+          subEl.textContent = formatBytes(rec.size);
+        } else {
+          subEl.textContent = "点击加载";
+        }
+
+        btn.append(keyEl, nameEl, subEl);
+        grid.append(btn);
+      }
+
+      if (note) {
+        note.textContent = `已缓存 ${this.#categoryCache.size} / ${records.length} 类`;
+      }
+      if (wrap) wrap.hidden = false;
+    }
+
+    async #loadCategory(key: string) {
+      if (!this.#bundle) return;
+      const record = this.#bundle.version.sentences.find((r) => r.key === key);
+      if (!record) return;
+
+      const catToken = ++this.#categoryToken;
+      const sessionToken = this.#sessionToken;
+      const { formatBytes, describeExplorerError } = await loadRuntime();
+      if (!this.isConnected || catToken !== this.#categoryToken) return;
+
+      this.#hideError();
+      this.#activeKey = key;
+      this.#renderCategories(this.#bundle.version.sentences, formatBytes);
+
+      const cached = this.#categoryCache.get(key);
+      if (cached) {
+        this.#renderVerifiedStripForRecord(record, cached, formatBytes);
+        this.#showWorkspaceWithCurrentCategory();
+        return;
+      }
+
+      const started = performance.now();
+      const sizeHint = record.size != null ? `（目标 ${formatBytes(record.size)}）` : "";
+      this.#setVerifyStrip(
+        "streaming",
+        `正在流式解码 [${record.key}] ${record.name}${sizeHint} · 暂定记录尚未完成 EOF 校验...`,
+        null,
+      );
+
+      // Transactional staging: only commit after for-await finishes cleanly at EOF!
+      const staged: Sentence[] = [];
+      try {
+        for await (const batch of this.#bundle.sentences(key, { batch: 64 })) {
+          if (!this.isConnected || catToken !== this.#categoryToken) return;
+          staged.push(...batch);
+          this.#setVerifyStrip(
+            "streaming",
+            `[${record.key}] ${record.name} 流式解码中（暂定记录）· 已解码 ${staged.length.toLocaleString()} 条${sizeHint}`,
+            null,
+          );
+        }
+
+        if (
+          !this.isConnected ||
+          catToken !== this.#categoryToken ||
+          sessionToken !== this.#sessionToken
+        ) {
+          return;
+        }
+
+        const elapsedMs = Math.max(1, Math.round(performance.now() - started));
+        const hasDigest = Boolean(record.sha256);
+        const entry: CachedCategoryData = {
+          sentences: staged,
+          bytes: record.size ?? null,
+          sha256: record.sha256 ?? null,
+          elapsedMs,
+          verified: hasDigest,
+          standalone: false,
+        };
+        this.#categoryCache.set(key, entry);
+        this.#renderCategories(this.#bundle.version.sentences, formatBytes);
+        this.#renderVerifiedStripForRecord(record, entry, formatBytes);
+        this.#showWorkspaceWithCurrentCategory();
+      } catch (err) {
+        if (!this.isConnected || catToken !== this.#categoryToken) return;
+        // Discard all provisional records on error!
+        staged.length = 0;
+        const workspace = this.querySelector<HTMLElement>('[data-role="workspace"]');
+        if (workspace) workspace.hidden = true;
+        this.#showError(describeExplorerError(err, this.#mode));
+        this.#setVerifyStrip(
+          "error",
+          `[${record.key}] ${record.name} 解析或 EOF 校验失败，已丢弃本轮暂定记录。`,
+          null,
+        );
+      }
+    }
+
+    #renderVerifiedStripForRecord(
+      record: SentenceRecord,
+      data: CachedCategoryData,
+      formatBytes: (n: number | null | undefined) => string,
+    ) {
+      const sizeText = data.bytes != null ? ` · ${formatBytes(data.bytes)}` : "";
+      const summary = `[${record.key}] ${record.name} · ${data.sentences.length.toLocaleString()} 条${sizeText} · ${data.elapsedMs} ms`;
+      this.#setVerifyStrip(
+        data.verified ? "verified" : "standalone",
+        summary,
+        data.sha256 ? `SHA-256: ${data.sha256}` : null,
+      );
+    }
+
+    #setVerifyStrip(
+      state: "idle" | "streaming" | "verified" | "standalone" | "error",
+      text: string,
+      hashText: string | null,
+    ) {
+      const strip = this.querySelector<HTMLElement>('[data-role="verify-strip"]');
+      const main = this.querySelector<HTMLElement>('[data-role="verify-main"]');
+      const hashEl = this.querySelector<HTMLElement>('[data-role="verify-hash"]');
+      if (strip) strip.dataset.state = state;
+      if (main) {
+        main.replaceChildren();
+        const pill = document.createElement("span");
+        const pillMeta: Record<typeof state, { label: string; cls: string }> = {
+          idle: { label: "已就绪", cls: "be-pill--muted" },
+          streaming: { label: "流式校验中", cls: "be-pill--warn" },
+          verified: { label: "✓ EOF SHA-256 已验证", cls: "be-pill--ok" },
+          standalone: { label: "✓ 流式解码完成", cls: "be-pill--accent" },
+          error: { label: "校验 / 加载失败", cls: "be-pill--err" },
+        };
+        pill.className = `be-pill ${pillMeta[state].cls}`;
+        pill.textContent = pillMeta[state].label;
+
+        const msg = document.createElement("span");
+        msg.className = "be-verify-text";
+        msg.textContent = text;
+        main.append(pill, msg);
+      }
+      if (hashEl) {
+        if (hashText) {
+          hashEl.textContent = hashText;
+          hashEl.title = hashText;
+          hashEl.hidden = false;
+        } else {
+          hashEl.textContent = "";
+          hashEl.hidden = true;
+        }
+      }
+    }
+
+    #showWorkspaceWithCurrentCategory() {
+      const workspace = this.querySelector<HTMLElement>('[data-role="workspace"]');
+      if (workspace) workspace.hidden = false;
+      this.#page = 1;
+      this.#applyFilters();
+    }
+
+    #applyFilters() {
+      const data = this.#activeKey ? this.#categoryCache.get(this.#activeKey) : undefined;
+      const all = data?.sentences ?? [];
+      const q = this.#searchQuery.trim().toLowerCase();
+      const min = this.#minLen.trim() !== "" ? Number.parseInt(this.#minLen, 10) : Number.NaN;
+      const max = this.#maxLen.trim() !== "" ? Number.parseInt(this.#maxLen, 10) : Number.NaN;
+
+      this.#filtered = all.filter((item) => {
+        if (!Number.isNaN(min) && item.length < min) return false;
+        if (!Number.isNaN(max) && item.length > max) return false;
+        if (q) {
+          const hay =
+            `${item.hitokoto}\n${item.from}\n${item.from_who ?? ""}\n${item.creator}\n${item.uuid}\n${item.id}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const hasFilter = Boolean(q || this.#minLen.trim() || this.#maxLen.trim());
+      const resetBtn = this.querySelector<HTMLButtonElement>('[data-action="reset-filters"]');
+      if (resetBtn) resetBtn.hidden = !hasFilter;
+
+      const countEl = this.querySelector<HTMLElement>('[data-role="result-count"]');
+      if (countEl) {
+        countEl.textContent = hasFilter
+          ? `匹配 ${this.#filtered.length.toLocaleString()} / ${all.length.toLocaleString()} 条`
+          : `共 ${all.length.toLocaleString()} 条`;
+      }
+
+      if (this.#filtered.length > 0) {
+        const keepCurrent =
+          this.#selectedSentence &&
+          this.#filtered.some((s) => s.uuid === this.#selectedSentence?.uuid);
+        if (!keepCurrent) {
+          this.#selectSentence(this.#filtered[0]);
+        }
+      } else {
+        this.#selectSentence(null);
+      }
+
+      this.#renderList();
+    }
+
+    #renderList() {
+      const listEl = this.querySelector<HTMLElement>('[data-role="sentence-list"]');
+      const pager = this.querySelector<HTMLElement>('[data-role="pager"]');
+      const pagerInfo = this.querySelector<HTMLElement>('[data-role="pager-info"]');
+      const prevBtn = this.querySelector<HTMLButtonElement>('[data-action="prev-page"]');
+      const nextBtn = this.querySelector<HTMLButtonElement>('[data-action="next-page"]');
+      if (!listEl) return;
+
+      listEl.replaceChildren();
+      if (this.#filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "be-list-empty";
+        empty.textContent = "没有符合当前筛选条件的句子。";
+        listEl.append(empty);
+        if (pager) pager.hidden = true;
+        return;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(this.#filtered.length / PAGE_SIZE));
+      if (this.#page > totalPages) this.#page = totalPages;
+      const start = (this.#page - 1) * PAGE_SIZE;
+      const end = Math.min(this.#filtered.length, start + PAGE_SIZE);
+
+      const frag = document.createDocumentFragment();
+      for (let i = start; i < end; i++) {
+        const item = this.#filtered[i];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.role = "option";
+        btn.className = "be-row";
+        btn.dataset.sentenceIdx = String(i);
+        const selected = this.#selectedSentence?.uuid === item.uuid;
+        btn.setAttribute("aria-selected", selected ? "true" : "false");
+
+        const text = document.createElement("span");
+        text.className = "be-row-text";
+        text.textContent = item.hitokoto;
+
+        const meta = document.createElement("span");
+        meta.className = "be-row-meta";
+        const fromParts = [item.from_who, item.from ? `《${item.from}》` : ""].filter(Boolean);
+        meta.textContent = `#${item.id} · ${fromParts.join(" · ") || "未知出处"} · ${item.length} 字`;
+
+        btn.append(text, meta);
+        frag.append(btn);
+      }
+      listEl.append(frag);
+
+      if (pager) {
+        pager.hidden = totalPages <= 1;
+        if (pagerInfo) pagerInfo.textContent = `第 ${this.#page} / ${totalPages} 页`;
+        if (prevBtn) prevBtn.disabled = this.#page <= 1;
+        if (nextBtn) nextBtn.disabled = this.#page >= totalPages;
+      }
+    }
+
+    #syncSelectedRowHighlight(activeIdx: number) {
+      this.querySelectorAll<HTMLButtonElement>("[data-sentence-idx]").forEach((btn) => {
+        btn.setAttribute(
+          "aria-selected",
+          btn.dataset.sentenceIdx === String(activeIdx) ? "true" : "false",
+        );
+      });
+    }
+
+    #selectSentence(sentence: Sentence | null) {
+      this.#selectedSentence = sentence;
+      const emptyEl = this.querySelector<HTMLElement>('[data-role="detail-empty"]');
+      const contentEl = this.querySelector<HTMLElement>('[data-role="detail-content"]');
+      if (!sentence) {
+        if (emptyEl) emptyEl.hidden = false;
+        if (contentEl) contentEl.hidden = true;
+        return;
+      }
+      if (emptyEl) emptyEl.hidden = true;
+      if (contentEl) contentEl.hidden = false;
+
+      const quoteEl = this.querySelector<HTMLElement>('[data-role="detail-quote"]');
+      const originEl = this.querySelector<HTMLElement>('[data-role="detail-origin"]');
+      const linkEl = this.querySelector<HTMLAnchorElement>('[data-role="detail-link"]');
+      const metaEl = this.querySelector<HTMLElement>('[data-role="detail-meta"]');
+
+      if (quoteEl) quoteEl.textContent = `「${sentence.hitokoto}」`;
+      if (originEl) {
+        originEl.textContent = [sentence.from_who, sentence.from ? `《${sentence.from}》` : ""]
+          .filter(Boolean)
+          .join(" · ");
+      }
+      if (linkEl) {
+        linkEl.href = `https://hitokoto.cn/?uuid=${encodeURIComponent(sentence.uuid)}`;
+      }
+      if (metaEl) {
+        void loadRuntime().then(({ formatTimestamp }) => {
+          if (!this.isConnected || this.#selectedSentence?.uuid !== sentence.uuid) return;
+          metaEl.replaceChildren();
+          const chips = [
+            `ID ${sentence.id}`,
+            `分类 ${sentence.type}`,
+            `长度 ${sentence.length}`,
+            `投稿 ${sentence.creator}`,
+            `来源 ${sentence.commit_from}`,
+            `时间 ${formatTimestamp(sentence.created_at)}`,
+          ];
+          for (const text of chips) {
+            const span = document.createElement("span");
+            span.className = "be-meta-chip";
+            span.textContent = text;
+            metaEl.append(span);
+          }
+        });
+      }
+
+      const formattedJson = JSON.stringify(sentence, null, 2);
+      this.#renderJsonBlock(formattedJson);
+    }
+
+    #renderJsonBlock(code: string) {
+      const host = this.querySelector<HTMLElement>('[data-role="json-host"]');
+      if (!host) return;
+      const token = ++this.#jsonHighlightToken;
+
+      const writePlain = () => {
+        const pre = document.createElement("pre");
+        pre.className = "be-pre";
+        pre.dataset.role = "json-fallback";
+        pre.textContent = code;
+        host.replaceChildren(pre);
+        host.dataset.highlighted = "false";
+      };
+
+      writePlain();
+      void loadShiki()
+        .then(({ highlightCode }) => highlightCode(code, "json"))
+        .then((html) => {
+          if (!this.isConnected || token !== this.#jsonHighlightToken) return;
+          host.innerHTML = html;
+          host.dataset.highlighted = "true";
+        })
+        .catch(() => {
+          if (!this.isConnected || token !== this.#jsonHighlightToken) return;
+          writePlain();
+        });
+    }
+
+    #toggleManifestJson(btn: HTMLButtonElement) {
+      const panel = this.querySelector<HTMLElement>('[data-role="manifest-json-panel"]');
+      if (!panel) return;
+      const nextOpen = panel.hidden;
+      panel.hidden = !nextOpen;
+      btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+    }
+
+    #showError(info: ExplorerErrorInfo) {
+      const panel = this.querySelector<HTMLElement>('[data-role="error-panel"]');
+      const codeEl = this.querySelector<HTMLElement>('[data-role="error-code"]');
+      const titleEl = this.querySelector<HTMLElement>('[data-role="error-title"]');
+      const detailEl = this.querySelector<HTMLElement>('[data-role="error-detail"]');
+      const metaEl = this.querySelector<HTMLElement>('[data-role="error-meta"]');
+      const hintEl = this.querySelector<HTMLElement>('[data-role="error-hint"]');
+
+      if (codeEl) codeEl.textContent = info.code;
+      if (titleEl) titleEl.textContent = info.title;
+      if (detailEl) detailEl.textContent = info.detail;
+      if (hintEl) hintEl.textContent = `建议：${info.hint}`;
+
+      if (metaEl) {
+        metaEl.replaceChildren();
+        const rows: Array<[string, string]> = [];
+        if (info.location) rows.push(["location", info.location]);
+        if (info.expected) rows.push(["expected", info.expected]);
+        if (info.actual) rows.push(["actual", info.actual]);
+        if (rows.length > 0) {
+          for (const [k, v] of rows) {
+            const line = document.createElement("div");
+            line.className = "be-error-kv";
+            const kEl = document.createElement("span");
+            kEl.className = "be-error-k";
+            kEl.textContent = k;
+            const vEl = document.createElement("code");
+            vEl.textContent = v;
+            line.append(kEl, vEl);
+            metaEl.append(line);
+          }
+          metaEl.hidden = false;
+        } else {
+          metaEl.hidden = true;
+        }
+      }
+      if (panel) panel.hidden = false;
+    }
+
+    #hideError() {
+      const panel = this.querySelector<HTMLElement>('[data-role="error-panel"]');
+      if (panel) panel.hidden = true;
+    }
+
+    #retryLast() {
+      if (this.#bundle && this.#activeKey && !this.#categoryCache.has(this.#activeKey)) {
+        void this.#loadCategory(this.#activeKey);
+        return;
+      }
+      if (this.#mode === "official") {
+        void this.#loadOfficialBundle();
+      } else if (this.#mode === "custom") {
+        void this.#loadCustomBundle();
+      } else if (this.#mode === "local" && this.#lastLocalEntries.length > 0) {
+        void this.#loadLocalEntries(this.#lastLocalEntries);
+      } else if (this.#standaloneLabel) {
+        this.#hideError();
+      }
+    }
+
+    async #copyText(text: string, button: HTMLButtonElement, idleLabel: string) {
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "已复制";
+        button.dataset.copied = "true";
+        window.setTimeout(() => {
+          if (!this.isConnected) return;
+          button.textContent = idleLabel;
+          delete button.dataset.copied;
+        }, 1400);
+      } catch {
+        button.textContent = "复制失败";
+        window.setTimeout(() => {
+          if (!this.isConnected) return;
+          button.textContent = idleLabel;
+        }, 1400);
+      }
+    }
+  }
+
+  if (!customElements.get("hitokoto-bundle-explorer")) {
+    customElements.define("hitokoto-bundle-explorer", HitokotoBundleExplorer);
+  }
+</script>
+
+<style>
+  hitokoto-bundle-explorer {
+    display: block;
+    margin-block: 1.1rem 1.75rem;
+  }
+
+  .be-root {
+    border-radius: 0.625rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg);
+    overflow: hidden;
+  }
+
+  .be-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.62rem 0.9rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .be-heading-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .be-heading {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .be-engine-badge {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+    padding: 0.1rem 0.42rem;
+    border-radius: 0.3rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg);
+  }
+
+  .be-source-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    padding: 0.16rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg);
+    gap: 0.16rem;
+  }
+
+  .be-source-tab {
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font-size: 0.76rem;
+    font-weight: 500;
+    padding: 0.25rem 0.6rem;
+    border-radius: 0.28rem;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .be-source-tab:hover {
+    color: var(--sl-color-white);
+  }
+
+  .be-source-tab[aria-selected="true"] {
+    background: color-mix(in srgb, var(--sl-color-accent) 14%, transparent);
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+
+  :global(:root[data-theme="light"]) .be-source-tab[aria-selected="true"] {
+    color: var(--sl-color-text-accent);
+  }
+
+  /* Source Panels */
+  .be-source-panel {
+    padding: 0.8rem 0.9rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    background: var(--sl-color-bg);
+  }
+
+  .be-source-panel[hidden] {
+    display: none;
+  }
+
+  .be-preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .be-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .be-preset {
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-gray-2);
+    border-radius: 0.375rem;
+    padding: 0.28rem 0.58rem;
+    font-size: 0.77rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .be-preset:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+
+  .be-preset[aria-pressed="true"] {
+    border-color: var(--sl-color-accent);
+    background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+
+  :global(:root[data-theme="light"]) .be-preset[aria-pressed="true"] {
+    color: var(--sl-color-text-accent);
+  }
+
+  .be-url-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.42rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg-nav);
+  }
+
+  .be-url-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .be-url-k {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.71rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-3);
+    min-width: 2.8rem;
+    flex-shrink: 0;
+  }
+
+  .be-url-line code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.76rem;
+    color: var(--sl-color-gray-1);
+    background: transparent;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .be-source-note {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--sl-color-gray-3);
+    line-height: 1.5;
+  }
+
+  .be-source-note code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.73rem;
+    background: transparent;
+    padding: 0;
+    color: var(--sl-color-gray-1);
+  }
+
+  .be-primary-btn {
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 0.375rem;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sl-color-text-invert);
+    background: var(--sl-color-accent);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.15s ease;
+  }
+
+  :global(:root[data-theme="light"]) .be-primary-btn {
+    color: #fff;
+  }
+
+  .be-primary-btn:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  .be-primary-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .be-secondary-btn {
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.375rem;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg-nav);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s ease;
+  }
+
+  .be-secondary-btn:hover {
+    border-color: var(--sl-color-accent);
+  }
+
+  .be-quiet-btn {
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    border-radius: 0.35rem;
+    padding: 0.22rem 0.55rem;
+    font-size: 0.73rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .be-quiet-btn:hover:not(:disabled),
+  .be-quiet-btn[data-copied="true"] {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-text-accent);
+  }
+
+  .be-quiet-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Custom URL form */
+  .be-custom-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .be-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    min-width: 0;
+  }
+
+  .be-label {
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+  }
+
+  .be-label code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.73rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+    background: transparent;
+    padding: 0;
+  }
+
+  .be-input {
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    border-radius: 0.375rem;
+    padding: 0.42rem 0.65rem;
+    font-size: 0.81rem;
+    line-height: 1.4;
+    min-width: 0;
+    width: 100%;
+    transition: border-color 0.15s ease;
+  }
+
+  .be-input:focus {
+    outline: none;
+    border-color: var(--sl-color-accent);
+  }
+
+  .be-custom-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  /* Local Dropzone */
+  .be-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.65rem;
+    padding: 1.15rem 1rem;
+    border-radius: 0.5rem;
+    border: 1.5px dashed var(--sl-color-hairline-light);
+    background: var(--sl-color-bg-nav);
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .be-dropzone[data-dragover="true"] {
+    border-color: var(--sl-color-accent);
+    background: color-mix(in srgb, var(--sl-color-accent) 10%, var(--sl-color-bg-nav));
+  }
+
+  .be-dropzone-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: 36rem;
+  }
+
+  .be-dropzone-text strong {
+    font-size: 0.85rem;
+    color: var(--sl-color-white);
+  }
+
+  .be-dropzone-text span {
+    font-size: 0.76rem;
+    color: var(--sl-color-gray-3);
+    line-height: 1.55;
+  }
+
+  .be-dropzone-text code,
+  .be-privacy-note code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.73rem;
+    background: transparent;
+    padding: 0;
+    color: var(--sl-color-gray-1);
+  }
+
+  .be-dropzone-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .be-privacy-note {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .be-local-summary {
+    font-size: 0.77rem;
+    color: var(--sl-color-gray-2);
+    padding: 0.42rem 0.68rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg-nav);
+  }
+
+  /* Manifest Strip */
+  .be-manifest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.58rem 0.9rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .be-manifest[hidden] {
+    display: none;
+  }
+
+  .be-manifest-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .be-manifest-json {
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: var(--ec-codeBg, #171724);
+  }
+
+  :global(:root[data-theme="light"]) .be-manifest-json {
+    background: #f8f8fc;
+  }
+
+  .be-manifest-json[hidden] {
+    display: none;
+  }
+
+  /* Pills */
+  .be-manifest-pills :global(.be-pill),
+  .be-verify-main :global(.be-pill),
+  .be-pill {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--__sl-font-mono);
+    font-size: 0.71rem;
+    font-weight: 600;
+    padding: 0.14rem 0.45rem;
+    border-radius: 0.3rem;
+    white-space: nowrap;
+  }
+
+  .be-manifest-pills :global(.be-pill--accent),
+  .be-verify-main :global(.be-pill--accent) {
+    color: var(--sl-color-text-accent);
+    background: color-mix(in srgb, var(--sl-color-accent) 14%, transparent);
+  }
+
+  .be-manifest-pills :global(.be-pill--ok),
+  .be-verify-main :global(.be-pill--ok) {
+    color: #2f9e6b;
+    background: color-mix(in srgb, #2f9e6b 13%, transparent);
+  }
+
+  .be-verify-main :global(.be-pill--warn) {
+    color: #d99326;
+    background: color-mix(in srgb, #d99326 14%, transparent);
+  }
+
+  .be-verify-main :global(.be-pill--err) {
+    color: #e05263;
+    background: color-mix(in srgb, #e05263 14%, transparent);
+  }
+
+  .be-manifest-pills :global(.be-pill--muted),
+  .be-verify-main :global(.be-pill--muted),
+  .be-pill--muted {
+    color: var(--sl-color-gray-3);
+    background: var(--sl-color-gray-6);
+  }
+
+  /* Error Panel */
+  .be-error-panel {
+    margin: 0.75rem 0.9rem;
+    padding: 0.75rem 0.85rem;
+    border-radius: 0.45rem;
+    border: 1px solid color-mix(in srgb, #e05263 45%, var(--sl-color-hairline));
+    background: color-mix(in srgb, #e05263 8%, var(--sl-color-bg));
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .be-error-panel[hidden] {
+    display: none;
+  }
+
+  .be-error-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .be-error-code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #e05263;
+    padding: 0.1rem 0.42rem;
+    border-radius: 0.28rem;
+    border: 1px solid color-mix(in srgb, #e05263 40%, transparent);
+    background: color-mix(in srgb, #e05263 14%, transparent);
+  }
+
+  .be-error-title {
+    font-size: 0.84rem;
+    color: var(--sl-color-white);
+    margin-inline-end: auto;
+  }
+
+  .be-error-detail,
+  .be-error-hint {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-2);
+  }
+
+  .be-error-hint {
+    color: var(--sl-color-gray-3);
+  }
+
+  .be-error-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+    padding: 0.42rem 0.6rem;
+    border-radius: 0.35rem;
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-hairline);
+  }
+
+  .be-error-meta[hidden] {
+    display: none;
+  }
+
+  .be-error-meta :global(.be-error-kv) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-size: 0.74rem;
+  }
+
+  .be-error-meta :global(.be-error-k) {
+    font-family: var(--__sl-font-mono);
+    color: var(--sl-color-gray-3);
+    min-width: 4.5rem;
+  }
+
+  .be-error-meta :global(code) {
+    font-family: var(--__sl-font-mono);
+    color: var(--sl-color-white);
+    background: transparent;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Categories */
+  .be-cats-wrap {
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .be-cats-wrap[hidden] {
+    display: none;
+  }
+
+  .be-cats-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .be-cats-note {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .be-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .be-cats :global(.be-cat-btn) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    border-radius: 0.375rem;
+    padding: 0.28rem 0.54rem;
+    font-size: 0.775rem;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .be-cats :global(.be-cat-btn:hover) {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+
+  .be-cats :global(.be-cat-btn[aria-pressed="true"]) {
+    border-color: var(--sl-color-accent);
+    background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+    color: var(--sl-color-white);
+  }
+
+  .be-cats :global(.be-cat-key) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--sl-color-text-accent);
+  }
+
+  .be-cats :global(.be-cat-sub) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.69rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .be-cats :global(.be-cat-sub--ok) {
+    color: #2f9e6b;
+  }
+
+  /* Verify Strip */
+  .be-verify-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    padding: 0.55rem 0.9rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .be-verify-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .be-verify-main :global(.be-verify-text),
+  .be-verify-text {
+    font-size: 0.77rem;
+    color: var(--sl-color-gray-2);
+    overflow-wrap: anywhere;
+  }
+
+  .be-verify-hash {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Workspace */
+  .be-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .be-workspace[hidden] {
+    display: none;
+  }
+
+  .be-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
+  }
+
+  .be-search-input {
+    flex: 1 1 13rem;
+  }
+
+  .be-len-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .be-len-label {
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+    white-space: nowrap;
+  }
+
+  .be-num-input {
+    width: 4.5rem;
+    font-family: var(--__sl-font-mono);
+    padding-inline: 0.45rem;
+  }
+
+  .be-len-sep {
+    color: var(--sl-color-gray-3);
+    font-size: 0.75rem;
+  }
+
+  .be-count {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.73rem;
+    color: var(--sl-color-gray-3);
+    margin-inline-start: auto;
+    white-space: nowrap;
+  }
+
+  /* Master-Detail Split */
+  .be-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    min-height: 22rem;
+  }
+
+  .be-list-pane {
+    display: flex;
+    flex-direction: column;
+    border-inline-end: 1px solid var(--sl-color-hairline);
+    min-width: 0;
+  }
+
+  .be-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 28rem;
+    overflow-y: auto;
+  }
+
+  .be-list :global(.be-list-empty) {
+    padding: 2rem 1rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .be-list :global(.be-row) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.22rem;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: transparent;
+    padding: 0.62rem 0.85rem;
+    cursor: pointer;
+    width: 100%;
+    transition: background-color 0.12s ease;
+  }
+
+  .be-list :global(.be-row:last-child) {
+    border-bottom: 0;
+  }
+
+  .be-list :global(.be-row:hover) {
+    background: var(--sl-color-bg-nav);
+  }
+
+  .be-list :global(.be-row[aria-selected="true"]) {
+    background: color-mix(in srgb, var(--sl-color-accent) 10%, var(--sl-color-bg));
+    box-shadow: inset 2.5px 0 0 var(--sl-color-accent);
+  }
+
+  .be-list :global(.be-row-text) {
+    font-size: 0.83rem;
+    line-height: 1.5;
+    color: var(--sl-color-white);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .be-list :global(.be-row-meta) {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+    overflow-wrap: anywhere;
+  }
+
+  .be-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.8rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg-nav);
+    margin-top: auto;
+  }
+
+  .be-pager[hidden] {
+    display: none;
+  }
+
+  .be-pager-info {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.73rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  /* Right Inspector Pane */
+  .be-detail-pane {
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    background: var(--sl-color-bg);
+  }
+
+  .be-detail-empty {
+    padding: 2rem 0.5rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .be-detail-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .be-detail-content[hidden] {
+    display: none;
+  }
+
+  .be-quote-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.75rem 0.85rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg-nav);
+  }
+
+  .be-quote-text {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 500;
+    line-height: 1.62;
+    color: var(--sl-color-white);
+    overflow-wrap: anywhere;
+  }
+
+  .be-quote-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.77rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .be-quote-link {
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+  }
+
+  .be-quote-link:hover {
+    text-decoration: underline;
+  }
+
+  .be-meta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--sl-color-hairline);
+  }
+
+  .be-meta-chips :global(.be-meta-chip) {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.69rem;
+    color: var(--sl-color-gray-3);
+    background: var(--sl-color-bg);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.28rem;
+    padding: 0.1rem 0.38rem;
+  }
+
+  .be-json-panel {
+    border-radius: 0.45rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--ec-codeBg, #171724);
+    overflow: hidden;
+  }
+
+  :global(:root[data-theme="light"]) .be-json-panel {
+    background: #f8f8fc;
+  }
+
+  .be-subpanel-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.38rem 0.65rem;
+    background: var(--sl-color-bg-nav);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .be-subpanel-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+  }
+
+  .be-json-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .be-shiki-host :global(pre.shiki),
+  .be-pre {
+    margin: 0;
+    padding: 0.75rem 0.85rem;
+    font-family: var(--__sl-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.58;
+    background: transparent !important;
+    overflow-x: auto;
+    white-space: pre;
+    max-height: 19rem;
+    color: var(--sl-color-gray-1);
+  }
+
+  .be-shiki-host :global(pre.shiki code) {
+    font-family: inherit;
+    background: transparent;
+    padding: 0;
+  }
+
+  .be-shiki-host :global(pre.shiki span) {
+    color: var(--shiki-dark);
+  }
+
+  :global(:root[data-theme="light"]) .be-shiki-host :global(pre.shiki span) {
+    color: var(--shiki-light);
+  }
+
+  @media (max-width: 52rem) {
+    .be-split {
+      grid-template-columns: 1fr;
+    }
+
+    .be-list-pane {
+      border-inline-end: 0;
+      border-bottom: 1px solid var(--sl-color-hairline);
+    }
+
+    .be-list {
+      max-height: 18rem;
+    }
+
+    .be-custom-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .be-count {
+      margin-inline-start: 0;
+      width: 100%;
+    }
+
+    .be-primary-btn,
+    .be-secondary-btn {
+      width: 100%;
+    }
+
+    .be-dropzone-actions {
+      width: 100%;
+    }
+  }
+</style>

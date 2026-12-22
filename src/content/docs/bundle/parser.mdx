@@ -9,10 +9,10 @@ import ParamList from "../../../components/ParamList.astro";
 
 为了避免消费端将整个语句库一次性载入内存或手写容易出错的路径与哈希校验逻辑，[`hitokoto-osc/sentence-generator`](https://github.com/hitokoto-osc/sentence-generator) 仓库在同一份共享协议定义（`hitokoto-bundle-schema`）之上维护了 **TypeScript** 与 **Rust** 两套官方流式解析器（均采用 **Apache-2.0** 开源许可）：
 
-| 实现                                                        | 运行时 / 形态                                             | 分发方式                                                                                         |
-| ----------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **`@hitokoto/bundle-parser`**                               | 纯 TypeScript / ESM（兼支持 CJS `require`），零运行时依赖 | [npm](https://www.npmjs.com/package/@hitokoto/bundle-parser)（Node.js 24+ / Bun 1.4.5+）         |
-| **`hitokoto-bundle-parser`** + **`hitokoto-bundle-schema`** | Rust 异步流式（`fs` / `http`）与 sans-I/O 同步核心        | [crates.io](https://crates.io/crates/hitokoto-bundle-parser)（Rust 1.100+ / `edition = "2024"`） |
+| 实现                                                        | 运行时 / 形态                                                                  | 分发方式                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| **`@hitokoto/bundle-parser`**                               | 纯 TypeScript / ESM（兼支持 CJS `require` 与零 Node 浏览器入口），零运行时依赖 | [npm](https://www.npmjs.com/package/@hitokoto/bundle-parser)（Node.js 24+ / Bun 1.4.5+ / 现代浏览器） |
+| **`hitokoto-bundle-parser`** + **`hitokoto-bundle-schema`** | Rust 异步流式（`fs` / `http`）与 sans-I/O 同步核心                             | [crates.io](https://crates.io/crates/hitokoto-bundle-parser)（Rust 1.100+ / `edition = "2024"`）      |
 
 ## 共同设计契约与安全语义
 
@@ -25,7 +25,7 @@ import ParamList from "../../../components/ParamList.astro";
 
 ## TypeScript / JavaScript（`@hitokoto/bundle-parser`）
 
-`@hitokoto/bundle-parser` 是纯 TypeScript 编写的零依赖流式解析器，无原生二进制与 WASM，原生支持 **Node.js 24+** 与 **Bun 1.4.5+**，同时提供完整的 TypeScript 类型与 JSON Schema。
+`@hitokoto/bundle-parser` 是纯 TypeScript 编写的零依赖流式解析器，无原生二进制与 WASM，原生支持 **Node.js 24+**、**Bun 1.4.5+** 与 **现代浏览器 / 边缘运行时**（`0.2.0+` 通过 `browser` 条件导出与 `@hitokoto/bundle-parser/browser` 子路径提供零 `node:*` 依赖入口），同时提供完整的 TypeScript 类型与 JSON Schema。如需零配置在浏览器中直观体验其流式解码与校验效果，请直接打开 **[在线解析器](/bundle/explorer/)**。
 
 ### 安装
 
@@ -128,6 +128,26 @@ for await (const rows of bundle.sentences("d", { batch: 64 })) {
 
 </TabItem>
 
+<TabItem label="浏览器（esm.run）">
+
+```js
+// 0.2.0+ 提供零 Node 依赖浏览器入口，可通过 esm.run 直接在浏览器中 import
+import { openBundle } from "https://esm.run/@hitokoto/bundle-parser@0.2.0";
+
+const bundle = await openBundle({
+  index: "https://sentences-bundle.hitokoto.cn/version.json",
+  files: "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/",
+});
+
+const staged = [];
+for await (const sentence of bundle.sentences("l")) {
+  staged.push(sentence);
+}
+console.log(`verified ${staged.length} sentences from v${bundle.version.bundle_version}`);
+```
+
+</TabItem>
+
 <TabItem label="CommonJS（require）">
 
 ```js
@@ -153,16 +173,19 @@ main().catch((error) => {
 
 ### `openBundle(source, options?)` 参数与方法
 
-<ParamList title="Source（二选一）">
+<ParamList title="Source（三选一）">
   <ParamField name="dir" type="string">
-    本地语句包根目录路径（包含 `version.json`）。与 `index` / `files` 互斥。
+    本地语句包根目录路径（包含 `version.json`），仅限 Node.js / Bun 服务端入口。与 `index` / `files`、`source` 互斥。
   </ParamField>
   <ParamField name="index" type="string | URL">
-    远端 `version.json` 的 HTTP/HTTPS 地址。URL 不得包含用户名或密码（否则抛出 `InvalidUrl`）。
+    远端 `version.json` 的 HTTP/HTTPS 地址（Node.js、Bun 与浏览器均支持）。URL 不得包含用户名或密码（否则抛出 `InvalidUrl`）。
   </ParamField>
   <ParamField name="files" type="string" optional>
     远端数据文件基础 URL 模板，支持 `{bundle_version}`
     占位符（打开清单后替换为实际版本并固化）。省略时默认以 `index` 所在目录作为基准路径。
+  </ParamField>
+  <ParamField name="source" type="CustomSource">
+    `0.2.0+` 新增自定义字节流数据源（`{ open(location, options) => ReadableStream<Uint8Array> | AsyncIterable<Uint8Array> }`），可用于浏览器 `File.stream()` 本地离线目录解析、对象存储或内存测试，Node.js 与浏览器入口均支持。
   </ParamField>
 </ParamList>
 
@@ -428,4 +451,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   </ParamField>
 </ParamList>
 
-> 关于语句包在自托管服务端中的自动同步周期、`integrity: required | auto` 开关与离线目录配置，请参阅 **[配置详解](/sentence/config/#sentences句库同步与校验)**。
+> 想在浏览器中立即试用官方源、自定义 URL 或本地目录的流式解析与 SHA-256 校验，请访问 **[在线解析器](/bundle/explorer/)**；关于语句包在自托管服务端中的自动同步周期、`integrity: required | auto` 开关与离线目录配置，请参阅 **[配置详解](/sentence/config/#sentences句库同步与校验)**。

@@ -1,0 +1,34 @@
+---
+title: 在线解析器
+description: 在浏览器中流式解析并校验一言语句包（sentences-bundle），支持官方在线源、自定义远端 URL 与本地文件或目录离线解析。
+---
+
+import BundleExplorer from "../../../components/BundleExplorer.astro";
+
+本页直接在您的浏览器中运行官方 [`@hitokoto/bundle-parser`](https://www.npmjs.com/package/@hitokoto/bundle-parser)（`0.2.0` 浏览器入口），按需流式读取并校验一言语句包（[`sentences-bundle`](https://github.com/hitokoto-osc/sentences-bundle)）。所有解码与 **EOF SHA-256** 完整性比对均在本地浏览器完成，不经过中转服务器。
+
+- 需要了解语句包目录布局、字段定义与 AGPL-3.0 许可？请参阅 **[语句包总览](/bundle/)**。
+- 需要在 Node.js、Bun、浏览器或 Rust 工程中接入解析器？请参阅 **[解析器使用指南](/bundle/parser/)**。
+
+<BundleExplorer />
+
+## 使用说明与校验机制
+
+### 三种数据源模式
+
+1. **官方在线源**：默认先从官方 Pages（`https://sentences-bundle.hitokoto.cn/version.json`）读取最新清单，再按 `@v{bundle_version}` 不可变 Tag 路径从 jsDelivr 拉取各分类数据，避免 CDN 缓存刷新窗口期内的跨版本混读；也可切换至官方 Pages 直连或 GitHub Raw 镜像。
+2. **自定义 URL**：可指向自建对象存储、内网镜像或测试环境中的 `version.json`，并可选填写带 `{bundle_version}` 占位符的 `files` 数据基址模板。远端服务需返回 `Access-Control-Allow-Origin` 响应头，且 URL 不得包含内嵌用户名或密码。
+3. **本地文件 / 目录（纯离线）**：借助 `@hitokoto/bundle-parser 0.2.0` 新增的 `{ source: CustomSource }` 与浏览器 `File.stream()` 接口，您可以直接选择或拖入本地完整的 `sentences-bundle/` 目录完成全量协议与 EOF SHA-256 校验，或拖入单个分类 `*.json` 文件通过 `JsDecoder` 快速离线预览；所有文件均留在本地内存中读取，不会上传。
+
+### 按需流式解码与 EOF 完整性验证
+
+- 打开语句包时仅下载约 5 KiB 的 `version.json` 与 `categories.json`，**点击具体分类后才按需流式拉取对应 `sentences/<key>.json`**，不会一次性下载全量句库。
+- 解析器在流式解码期间将已解码句子暂存于临时缓冲区（界面状态条提示「流式校验中 · 暂定记录」），直到完整读至文件末尾（EOF）并确认解压后原始字节数（`size`）与标准 Base64 `sha256` 全部一致后，才会原子提交至结果列表并标记为「✓ EOF SHA-256 已验证」。
+- 若中途出现字节截断、摘要不匹配（`IntegrityMismatch` / `SizeMismatch`）或分类字段冲突（`TypeMismatch`），页面会立即丢弃本轮全部暂定记录并展示稳定错误码与排查建议。
+
+## 常见问题排查
+
+- **`IntegrityMismatch` / `SizeMismatch`**：实际下载内容与 `version.json` 记录的摘要或字节数不符。在自定义远端或非锁版镜像下最常见于清单与分类文件版本不同步，建议改用带 `{bundle_version}` 的不可变路径模板。
+- **`Http`（网络或 CORS 阻断）**：浏览器 `fetch` 被目标站点跨域策略拒绝或连接超时。使用自定义源时请确认远端返回 `Access-Control-Allow-Origin: *`（或允许当前站点域名），并在 HTTPS 页面下避免请求明文 `http://` 地址。
+- **`UnsupportedProtocol`**：解析器仅接受稳定版 `1.0.x` 语句包协议（拒绝预发布后缀或更高次/主版本），请核对清单中的 `protocol_version` 字段。
+- **`Io`（本地模式缺文件）**：当您只拖入了 `version.json` 而未包含对应 `sentences/<key>.json` 时触发；请改用「选择语句包目录」或将完整目录一并拖入。

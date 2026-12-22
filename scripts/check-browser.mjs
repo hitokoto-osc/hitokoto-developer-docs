@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { preview } from "astro";
 import { chromium } from "playwright-core";
 import baseline from "../tests/fixtures/vitepress-pages.json" with { type: "json" };
@@ -106,6 +107,7 @@ const extraRoutes = [
   "sentence/migration/",
   "bundle/",
   "bundle/parser/",
+  "bundle/explorer/",
 ];
 
 async function checkCodeBlocksAndGroups(page) {
@@ -273,6 +275,7 @@ async function checkCodeBlocksAndGroups(page) {
     "远端 CDN（推荐）",
     "本地目录（ESM）",
     "批量流式（batch）",
+    "浏览器（esm.run）",
     "CommonJS（require）",
     "异步本地目录（FsSource）",
     "异步远端 URL（HttpSource）",
@@ -432,6 +435,7 @@ async function checkSentencePlayground(page) {
       "sentence/migration/",
       "bundle/",
       "bundle/parser/",
+      "bundle/explorer/",
     ]) {
       // oxlint-disable-next-line no-await-in-loop
       await pgPage.goto(base + r);
@@ -442,6 +446,282 @@ async function checkSentencePlayground(page) {
     console.log("Verified Shiki-highlighted weighted SentencePlayground and 390px sentence pages.");
   } finally {
     await pgPage.close();
+  }
+}
+
+function sha256Base64(text) {
+  return createHash("sha256").update(text, "utf8").digest("base64");
+}
+
+function fulfillJson(route, body) {
+  return route.fulfill({
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+    },
+    body,
+  });
+}
+
+async function checkBundleExplorer() {
+  const categoriesJson = JSON.stringify([
+    {
+      id: 1,
+      name: "动画",
+      desc: "Anime - 动画",
+      key: "a",
+      created_at: "2020-05-15T10:48:09Z",
+      updated_at: "2020-05-15T10:48:12Z",
+      path: "./sentences/a.json",
+    },
+    {
+      id: 2,
+      name: "漫画",
+      desc: "Comic - 漫画",
+      key: "b",
+      created_at: "2020-05-15T10:48:09Z",
+      updated_at: "2020-05-15T10:48:12Z",
+      path: "./sentences/b.json",
+    },
+  ]);
+
+  const sentencesAJson = JSON.stringify([
+    {
+      id: 1,
+      uuid: "9818ecda-9cbf-4f2a-9af8-8136ef39cfcd",
+      hitokoto: "与众不同的生活方式很累人呢，因为找不到借口。",
+      type: "a",
+      from: "幸运星",
+      from_who: null,
+      creator: "跳舞的果果",
+      creator_uid: 0,
+      reviewer: 0,
+      commit_from: "web",
+      created_at: "1468605909",
+      length: 22,
+    },
+    {
+      id: 2,
+      uuid: "4e71bc61-9f2e-49e1-a62f-d4b8ad9716c6",
+      hitokoto: "面对就好，去经历就好。",
+      type: "a",
+      from: "花伞菌",
+      from_who: "伞菌",
+      creator: "umbrella",
+      creator_uid: 1,
+      reviewer: 1,
+      commit_from: "web",
+      created_at: "1468605909",
+      length: 11,
+    },
+    {
+      id: 3,
+      uuid: "00000000-0000-4000-8000-000000000003",
+      hitokoto: "星光不问赶路人，时光不负有心人。",
+      type: "a",
+      from: "测试作品",
+      from_who: "测试作者",
+      creator: "tester",
+      creator_uid: 2,
+      reviewer: 1,
+      commit_from: "api",
+      created_at: "1700000000",
+      length: 16,
+    },
+  ]);
+
+  const sentencesBJson = JSON.stringify([
+    {
+      id: 10,
+      uuid: "00000000-0000-4000-8000-000000000010",
+      hitokoto: "被篡改摘要的测试句子。",
+      type: "b",
+      from: "测试漫画",
+      from_who: null,
+      creator: "tester",
+      creator_uid: 0,
+      reviewer: 0,
+      commit_from: "web",
+      created_at: "1700000000",
+      length: 11,
+    },
+  ]);
+
+  const versionJson = JSON.stringify({
+    protocol_version: "1.0.1",
+    bundle_version: "1.0.9999",
+    updated_at: 1797860078151,
+    categories: {
+      path: "./categories.json",
+      timestamp: 1597712000881,
+      sha256: sha256Base64(categoriesJson),
+      size: Buffer.byteLength(categoriesJson, "utf8"),
+    },
+    sentences: [
+      {
+        name: "动画",
+        key: "a",
+        path: "./sentences/a.json",
+        timestamp: 1797073534018,
+        sha256: sha256Base64(sentencesAJson),
+        size: Buffer.byteLength(sentencesAJson, "utf8"),
+      },
+      {
+        name: "漫画",
+        key: "b",
+        path: "./sentences/b.json",
+        timestamp: 1797073534018,
+        sha256: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        size: Buffer.byteLength(sentencesBJson, "utf8"),
+      },
+    ],
+  });
+
+  const unsupportedVersionJson = JSON.stringify({
+    protocol_version: "2.0.0",
+    bundle_version: "2.0.0",
+    updated_at: 1797860078151,
+    categories: { path: "./categories.json", timestamp: 1597712000881 },
+    sentences: [],
+  });
+
+  const bePage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  bePage.setDefaultTimeout(10000);
+  bePage.on("pageerror", (error) => errors.push(error.message));
+  await bePage.addInitScript(() => {
+    window.copiedPayloads = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedPayloads.push(text);
+        },
+      },
+    });
+  });
+
+  await bePage.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(base)) return route.continue();
+    if (url === "https://sentences-bundle.hitokoto.cn/version.json") {
+      return fulfillJson(route, versionJson);
+    }
+    if (
+      url === "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v1.0.9999/categories.json"
+    ) {
+      return fulfillJson(route, categoriesJson);
+    }
+    if (
+      url === "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v1.0.9999/sentences/a.json"
+    ) {
+      return fulfillJson(route, sentencesAJson);
+    }
+    if (
+      url === "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v1.0.9999/sentences/b.json"
+    ) {
+      return fulfillJson(route, sentencesBJson);
+    }
+    if (url === "https://example.invalid/v2/version.json") {
+      return fulfillJson(route, unsupportedVersionJson);
+    }
+    return route.abort("failed");
+  });
+
+  try {
+    // Navigate via ClientRouter from /bundle/ -> /bundle/explorer/
+    await bePage.goto(base + "bundle/");
+    await bePage.locator('nav.sidebar a[href$="bundle/explorer/"]').click();
+    await bePage.waitForURL(base + "bundle/explorer/");
+
+    const exp = bePage.locator("hitokoto-bundle-explorer");
+    await exp.waitFor({ state: "visible" });
+
+    // Wait for auto-loaded manifest v1.0.9999
+    await exp.locator('[data-role="manifest-strip"]').waitFor({ state: "visible" });
+    assert.match(await exp.locator('[data-role="manifest-pills"]').textContent(), /v1\.0\.9999/);
+    assert.match(await exp.locator('[data-role="manifest-pills"]').textContent(), /协议 1\.0\.1/);
+
+    // Click category 'a' -> verify EOF SHA-256 pass, list render, Shiki JSON highlight, search & copy
+    await exp.locator('button[data-cat-key="a"]').click();
+    await exp.locator('[data-role="verify-strip"][data-state="verified"]').waitFor();
+    assert.match(
+      await exp.locator('[data-role="verify-main"]').textContent(),
+      /EOF SHA-256 已验证/,
+    );
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 3);
+    await exp
+      .locator('[data-role="json-host"][data-highlighted="true"] pre.shiki span')
+      .first()
+      .waitFor();
+
+    // Keyword & length filter
+    await exp.locator('[data-field="search"]').fill("幸运星");
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 1);
+    await exp.locator('button[data-action="reset-filters"]').click();
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 3);
+
+    await exp.locator('[data-field="max-len"]').fill("15");
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 1);
+    assert.match(await exp.locator('[data-role="detail-quote"]').textContent(), /面对就好/);
+    await exp.locator('button[data-action="copy-json"]').click();
+    assert.match(await bePage.evaluate(() => window.copiedPayloads.at(-1)), /"id": 2/);
+    await exp.locator('button[data-action="reset-filters"]').click();
+
+    // Click category 'b' -> verify IntegrityMismatch discards provisional records
+    await exp.locator('button[data-cat-key="b"]').click();
+    await exp.locator('[data-role="verify-strip"][data-state="error"]').waitFor();
+    assert.equal(await exp.locator('[data-role="error-code"]').textContent(), "IntegrityMismatch");
+    assert.equal(await exp.locator('[data-role="workspace"]').isHidden(), true);
+
+    // Custom URL tab -> verify UnsupportedProtocol error code
+    await exp.locator('button[data-source-tab="custom"]').click();
+    await exp
+      .locator('[data-field="custom-index"]')
+      .fill("https://example.invalid/v2/version.json");
+    await exp.locator('button[data-action="load-custom"]').click();
+    await exp.locator('[data-role="error-panel"]').waitFor({ state: "visible" });
+    assert.equal(
+      await exp.locator('[data-role="error-code"]').textContent(),
+      "UnsupportedProtocol",
+    );
+
+    // Local file / directory tab -> verify offline CustomSource + File.stream() + EOF SHA-256
+    await exp.locator('button[data-source-tab="local"]').click();
+    await exp.locator('input[data-role="file-input"]').setInputFiles([
+      {
+        name: "version.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(versionJson, "utf8"),
+      },
+      {
+        name: "categories.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(categoriesJson, "utf8"),
+      },
+      {
+        name: "sentences/a.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(sentencesAJson, "utf8"),
+      },
+    ]);
+    await exp.locator('[data-role="manifest-strip"]').waitFor({ state: "visible" });
+    await exp.locator('button[data-cat-key="a"]').click();
+    await exp.locator('[data-role="verify-strip"][data-state="verified"]').waitFor();
+    assert.equal(await exp.locator('[data-role="sentence-list"] .be-row').count(), 3);
+
+    // 390px mobile zero-overflow check while loaded with real workspace content
+    await bePage.setViewportSize({ width: 390, height: 844 });
+    assert.equal(
+      await bePage.evaluate(() => document.documentElement.scrollWidth),
+      390,
+      "Horizontal overflow on 390px for loaded /bundle/explorer/",
+    );
+    console.log(
+      "Verified BundleExplorer (official, IntegrityMismatch, custom URL, local offline, 390px).",
+    );
+  } finally {
+    await bePage.close();
   }
 }
 
@@ -541,6 +821,7 @@ try {
   }
   await checkCodeBlocksAndGroups(page);
   await checkSentencePlayground(page);
+  await checkBundleExplorer();
   await checkSpaNavigationAndInteractions(page);
   await checkThemeAndMobile(page);
   await page.goto(base + "missing-page/");
