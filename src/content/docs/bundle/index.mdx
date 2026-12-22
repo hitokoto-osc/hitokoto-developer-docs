@@ -1,0 +1,258 @@
+---
+title: 语句包总览
+description: 了解一言公开语句库（sentences-bundle）的分发镜像、协议 1.0.x 目录与 JSON 数据结构、SHA-256 完整性校验规则及 AGPL-3.0 许可说明。
+---
+
+import CategoryGrid from "../../../components/CategoryGrid.astro";
+import ParamField from "../../../components/ParamField.astro";
+import ParamList from "../../../components/ParamList.astro";
+
+export const bundleCategories = [
+  { key: "a", label: "动画", desc: "Anime - 动画" },
+  { key: "b", label: "漫画", desc: "Comic - 漫画" },
+  { key: "c", label: "游戏", desc: "Game - 游戏" },
+  { key: "d", label: "文学", desc: "现代文学：小说、散文、戏剧" },
+  { key: "e", label: "原创", desc: "Original - 原创" },
+  { key: "f", label: "网络", desc: "Internet - 来自网络" },
+  { key: "g", label: "其他", desc: "Other - 其他" },
+  { key: "h", label: "影视", desc: "Video - 影视" },
+  { key: "i", label: "诗词", desc: "中国古代文学：诗、歌、词、赋、曲" },
+  { key: "j", label: "网易云", desc: "NCM - 网易云音乐热评" },
+  { key: "k", label: "哲学", desc: "Philosophy - 哲学" },
+  { key: "l", label: "抖机灵", desc: "Funny - 抖机灵" },
+];
+
+**一言语句包（[`hitokoto-osc/sentences-bundle`](https://github.com/hitokoto-osc/sentences-bundle)）** 是一言开源社区官方公开打包的语句数据集，由 [`sentence-generator`](https://github.com/hitokoto-osc/sentence-generator) 定期从 `hitokoto.cn` 审核通过的句库自动导出并按语义化版本发布 Git Tag。
+
+无论是自托管 [语句接口](/sentence/deploy/)、在边缘函数/客户端做离线检索，还是进行文本研究，均推荐直接消费语句包而非高频抓取线上公共接口；如需在 Node.js、Bun 或 Rust 中低内存流式读取并自动校验语句包，请直接查阅下一节 **[解析器使用指南](/bundle/parser/)**。
+
+## 分发镜像与引入方式
+
+语句包提供三个官方 HTTP 分发入口，均直接对应仓库根目录结构：
+
+| 入口                 | 基础地址                                                                       | 适用场景                                                                       |
+| -------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| 官方 Pages（清单源） | `https://sentences-bundle.hitokoto.cn/`                                        | 获取最新 `version.json` 清单，缓存新鲜度最高                                   |
+| jsDelivr（CDN 镜像） | `https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/` | 推荐按清单中的 `bundle_version` 锁定不可变 Tag 下载数据文件（亦可 `@latest/`） |
+| GitHub Raw           | `https://raw.githubusercontent.com/hitokoto-osc/sentences-bundle/master/`      | 直连 GitHub 原始文件或配合 CI/镜像同步                                         |
+
+:::tip[生产同步最佳实践：固定版本防混读]
+
+不要同时从 `@latest/` 分别请求 `version.json` 与 `sentences/*.json`——在版本发布与 CDN 缓存刷新窗口期内，可能出现清单已是新版本、分类文件仍是旧版本从而触发 `SHA-256` 校验失败。
+
+推荐组合使用：**先从 `https://sentences-bundle.hitokoto.cn/version.json` 读取当前清单，再将 `bundle_version` 填入固定版本模板 `https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/` 拉取分类与句子文件**。官方解析器与服务端默认均采用此策略。
+
+:::
+
+使用终端快速检查当前线上最新版本清单：
+
+```shell frame="terminal"
+curl -fsS 'https://sentences-bundle.hitokoto.cn/version.json'
+```
+
+## 目录布局与协议版本
+
+语句包根目录遵循扁平、可静态托管的文件布局：
+
+```text frame="none"
+sentences-bundle/
+├── version.json           # 清单入口：协议版本、发布版本、各文件索引与完整性摘要
+├── categories.json        # 全部分类元数据数组
+└── sentences/
+    ├── a.json             # 分类 a（动画）句子数组
+    ├── b.json             # 分类 b（漫画）句子数组
+    ├── ...
+    └── l.json             # 分类 l（抖机灵）句子数组
+```
+
+当前协议版本为 **`1.0.1`**（向下兼容 `1.0.0`）：
+
+- **`1.0.0`**：定义 `version.json`、`categories.json` 与 `sentences/<key>.json` 的核心字段与 2 空格缩进 JSON 格式。
+- **`1.0.1`**：在 `version.json` 的 `categories` 与每条 `sentences[]` 索引项中新增可选字段 `sha256`（标准 Base64）与 `size`（原始字节数），用于在消费端验证文件完整性；分类与句子文件本身格式保持不变。
+- 官方流式解析器支持所有稳定版 **`1.0.x`** 协议，并明确拒绝预发布版本号以及更高次/主版本（如 `1.1.0`、`2.0.0`）。
+
+## 数据结构参考
+
+### 清单文件（`version.json`）
+
+`version.json` 是读取整个语句包的唯一入口，记录了发布版本与所有数据文件的相对路径及校验摘要：
+
+```json
+{
+  "protocol_version": "1.0.1",
+  "bundle_version": "1.0.1437",
+  "updated_at": 1797860078151,
+  "categories": {
+    "path": "./categories.json",
+    "timestamp": 1597712000881,
+    "sha256": "JtM5+jju4nHETLrFJnQOvc096/h9FLRDJtfxJMLBitg=",
+    "size": 2741
+  },
+  "sentences": [
+    {
+      "name": "动画",
+      "key": "a",
+      "path": "./sentences/a.json",
+      "timestamp": 1797073534018,
+      "sha256": "bl+5npRUJB6O454NfBBJcUTzTXo2rYtVFMIdzqncxTg=",
+      "size": 591422
+    }
+  ]
+}
+```
+
+<ParamList title="VersionData 字段">
+  <ParamField name="protocol_version" type="string" required>
+    语句包协议语义化版本号（如 `"1.0.1"`）；消费端应仅接受稳定版 `1.0.x`。
+  </ParamField>
+  <ParamField name="bundle_version" type="string" required>
+    本次句库发布的语义化版本号（如 `"1.0.1437"`），与仓库 Git Tag `v{bundle_version}`
+    一一对应；仅当句子内容实际变化时递增 patch 版本。
+  </ParamField>
+  <ParamField name="updated_at" type="integer" required>
+    本次发布的 Unix 毫秒时间戳。
+  </ParamField>
+  <ParamField name="categories" type="CategoriesRecord" required>
+    分类元数据文件索引，包含 `path`（相对路径，如 `"./categories.json"`）、`timestamp`（Unix
+    毫秒时间戳），以及协议 `1.0.1` 新增的可选 `sha256`（标准 Base64）与 `size`（无符号字节数）。
+  </ParamField>
+  <ParamField name="sentences" type="SentenceRecord[]" required>
+    各分类句子文件索引数组。除与 `categories` 相同的 `path`、`timestamp`、`sha256`、`size`
+    外，每条记录额外包含 `name`（分类显示名）与全局唯一的 `key`（分类标识）。消费端应始终按 `path`
+    读取文件，而不是直接拼接 `key`。
+  </ParamField>
+</ParamList>
+
+### 分类元数据（`categories.json`）
+
+`categories.json` 为对象数组，描述当前语句包涵盖的所有分类：
+
+```json
+[
+  {
+    "id": 1,
+    "name": "动画",
+    "desc": "Anime - 动画",
+    "key": "a",
+    "created_at": "2020-05-15T10:48:09Z",
+    "updated_at": "2020-05-15T10:48:12Z",
+    "path": "./sentences/a.json"
+  }
+]
+```
+
+<ParamList title="Category 字段">
+  <ParamField name="id" type="integer" required>
+    分类数字标识（无符号 32 位整数）。
+  </ParamField>
+  <ParamField name="name" type="string" required>
+    分类中文名称（如 `"动画"`、`"诗词"`）。
+  </ParamField>
+  <ParamField name="desc" type="string" required>
+    分类详细说明。
+  </ParamField>
+  <ParamField name="key" type="string" required>
+    分类短键（与语句接口查询参数 `c` 及句子对象的 `type` 字段一致）。
+  </ParamField>
+  <ParamField name="created_at" type="string" required>
+    分类创建时间（RFC 3339 格式）。
+  </ParamField>
+  <ParamField name="updated_at" type="string" required>
+    分类最后更新时间（RFC 3339 格式）。
+  </ParamField>
+  <ParamField name="path" type="string" required>
+    对应句子文件的相对路径（如 `"./sentences/a.json"`）。
+  </ParamField>
+</ParamList>
+
+当前公开语句库包含以下 12 个分类（`a`–`l`）：
+
+<CategoryGrid items={bundleCategories} />
+
+### 句子文件（`sentences/<key>.json`）
+
+每个分类文件都是标准的 JSON 数组，元素字段与 [语句接口返回 JSON](/sentence/#返回信息) 完全一致：
+
+```json
+[
+  {
+    "id": 1,
+    "uuid": "9818ecda-9cbf-4f2a-9af8-8136ef39cfcd",
+    "hitokoto": "与众不同的生活方式很累人呢，因为找不到借口。",
+    "type": "a",
+    "from": "幸运星",
+    "from_who": null,
+    "creator": "跳舞的果果",
+    "creator_uid": 0,
+    "reviewer": 0,
+    "commit_from": "web",
+    "created_at": "1468605909",
+    "length": 22
+  }
+]
+```
+
+<ParamList title="Sentence 字段">
+  <ParamField name="id" type="integer" required>
+    句子数字标识。
+  </ParamField>
+  <ParamField name="uuid" type="string" required>
+    句子全局唯一标识，可拼接为 `https://hitokoto.cn/?uuid=<uuid>` 访问主站详情页。
+  </ParamField>
+  <ParamField name="hitokoto" type="string" required>
+    句子正文。
+  </ParamField>
+  <ParamField name="type" type="string" required>
+    所属分类标识，必须与所在分类索引项的 `key` 一致（解析器会逐条校验，不匹配时返回 `TypeMismatch`）。
+  </ParamField>
+  <ParamField name="from" type="string" required>
+    出处作品名称。
+  </ParamField>
+  <ParamField name="from_who" type="string | null" required>
+    作者或角色名称，未知时为 `null`。
+  </ParamField>
+  <ParamField name="creator" type="string" required>
+    投稿者昵称。
+  </ParamField>
+  <ParamField name="creator_uid" type="integer" required>
+    投稿者用户 ID（早期历史数据可能为 `0`）。
+  </ParamField>
+  <ParamField name="reviewer" type="integer" required>
+    审核员用户 ID（早期历史数据可能为 `0`）。
+  </ParamField>
+  <ParamField name="commit_from" type="string" required>
+    提交来源渠道（如 `"web"`、`"api"`）。
+  </ParamField>
+  <ParamField name="created_at" type="string" required>
+    创建时间，**十进制 Unix 秒级时间戳字符串**。
+  </ParamField>
+  <ParamField name="length" type="integer" required>
+    句子正文的 **Unicode 码点数**（非 UTF-8 字节数，亦非 UTF-16 码元数）。
+  </ParamField>
+</ParamList>
+
+## 完整性校验与路径安全规则
+
+消费语句包（尤其是自托管同步或从第三方 CDN 拉取）时，协议 `1.0.1` 定义了明确的完整性与路径校验约定：
+
+1. **校验对象为解压后的原始 JSON 字节**：`sha256` 为标准 Base64 编码的 SHA-256 摘要，`size` 为无符号字节数，均针对 HTTP `Content-Encoding`（如 `gzip`）解压之后、UTF-8 JSON 解析之前的原始文件字节计算。
+2. **文件末尾（EOF）才完成校验**：流式读取大分类文件时，必须在完整读取到 EOF 后才能比对最终 `size` 与 `sha256`；提前中断流不会完成剩余字节的完整性验证。
+3. **相对路径防穿越**：清单中的 `path`（去除可选前缀 `./` 后）必须为合法相对路径，严禁以 `/` 开头、包含 `..`、`.`、空段、反斜杠 `\`、冒号 `:` 或 NUL 字节，防止目录穿越或重定向至仓库外路径。
+4. **内容级一致性**：分类文件内的每条句子 `type` 均应与所属 `SentenceRecord.key` 匹配；文件不得包含 UTF-8 BOM、尾随逗号或数组闭合后的多余数据。
+
+> 如果您不想手写流式 JSON 分帧、路径清洗与 SHA-256 校验逻辑，请直接使用官方维护的 **[Bundle Parser（TypeScript / Rust）](/bundle/parser/)**。
+
+## 开源许可与使用须知（AGPL-3.0）
+
+:::caution[AGPL-3.0 开源许可与超链接豁免说明]
+
+1. **AGPL-3.0 授权要求**：[`sentences-bundle`](https://github.com/hitokoto-osc/sentences-bundle) 采用 **GNU Affero General Public License v3.0（AGPL-3.0）** 许可。当您下载、打包、修改、扩充或基于该语句库对外提供网络服务时，需遵循 AGPL-3.0 条款公开对应作品与修改的源代码。
+2. **官方超链接引入豁免**：如果您仅通过本文开头列出的官方超链接方式（`sentences-bundle.hitokoto.cn`、jsDelivr CDN 或 GitHub Raw）直接远程引用语句包，**可豁免 AGPL-3.0 的开源与传染要求**。
+3. **工具代码许可区分**：语句包数据本身采用 AGPL-3.0，而生成与解析语句包的工具库 [`sentence-generator`](https://github.com/hitokoto-osc/sentence-generator)（含 `@hitokoto/bundle-parser` 与 `hitokoto-bundle-parser`）采用宽松的 **Apache-2.0** 许可。
+
+:::
+
+关于著作权与反馈渠道：
+
+- **著作权说明**：语句库内容来源于社区投稿，著作权并非完全由一言网持有。若您是某条句子的原作者且不希望参与公共分享，或希望移除自己曾投稿的原创句子，请通过邮件 `i@loli.online` 或官方工单系统联系我们，我们会在核实后及时移除。
+- **自动维护仓库**：`hitokoto-osc/sentences-bundle` 仓库完全由机器人自动生成与推送，**不受理 GitHub Issues 与 Pull Requests**；数据纠错与建议请前往主站反馈或联系官方邮箱。

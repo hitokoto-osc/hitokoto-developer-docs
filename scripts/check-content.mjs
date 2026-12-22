@@ -8,6 +8,8 @@ export async function checkContent($, page) {
     "docs/sentence/index.md",
     "docs/sentence/demo.md",
     "docs/sentence/config.md",
+    "docs/bundle/index.md",
+    "docs/bundle/parser.md",
   ].includes(page.source);
   const file = "src/content/" + page.source + (mdx ? "x" : "");
   const markdown = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
@@ -86,9 +88,9 @@ export function checkInventory(documents) {
   assert.ok(count("aside.starlight-aside--note") >= 27, "note asides");
   assert.ok(count("aside.starlight-aside--caution") >= 3, "caution asides");
   assert.ok(count("table") >= 40, "documentation tables");
-  assert.ok(count(".param-field") >= 50, "structured parameter fields");
-  assert.equal(count(".cat-grid .cat-cell"), 12, "sentence category grid cells");
-  assert.ok(count(".expressive-code") >= 60, "expressive-code blocks");
+  assert.ok(count(".param-field") >= 100, "structured parameter fields");
+  assert.equal(count(".cat-grid .cat-cell"), 24, "sentence category grid cells");
+  assert.ok(count(".expressive-code") >= 75, "expressive-code blocks");
 
   const tabs = documents.flatMap(($) =>
     $('starlight-tabs [role="tab"]')
@@ -106,6 +108,16 @@ export function checkInventory(documents) {
     "Python (requests)",
     "Go",
     "Rust (reqwest)",
+    "pnpm",
+    "npm",
+    "bun",
+    "远端 CDN（推荐）",
+    "本地目录（ESM）",
+    "批量流式（batch）",
+    "CommonJS（require）",
+    "异步本地目录（FsSource）",
+    "异步远端 URL（HttpSource）",
+    "同步读取（SentenceIter）",
   ]);
   assert.ok(count(".expressive-code .ln") > 0, "Missing line numbers");
   assert.ok(count(".expressive-code .highlight.mark") > 0, "Missing field markers");

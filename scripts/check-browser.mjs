@@ -27,6 +27,8 @@ const queries = [
   ["min_length", "sentence/#请求参数"],
   ["from_who", "sentence/#返回信息"],
   ["docker-compose", "sentence/deploy/#使用-docker-compose-启动服务"],
+  ["protocol_version", "bundle/#清单文件versionjson"],
+  ["openBundle", "bundle/parser/#openbundlesource-options-参数与方法"],
 ];
 
 async function checkSearch(page, [term, destination]) {
@@ -95,7 +97,7 @@ async function checkBackToTop(page, label) {
   await page.waitForFunction(() => window.scrollY === 0);
 }
 
-const extraRoutes = ["sentence/config/", "sentence/migration/"];
+const extraRoutes = ["sentence/config/", "sentence/migration/", "bundle/", "bundle/parser/"];
 
 async function checkCodeBlocksAndGroups(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -253,8 +255,40 @@ async function checkCodeBlocksAndGroups(page) {
       ).length,
   );
   assert.equal(visibleGroupHeaders, 0, "Code Group must not render nested frame headers");
+  // Verify unified Code Groups on /bundle/parser/
+  await page.goto(base + "bundle/parser/");
+  const bundleTabs = [
+    "pnpm",
+    "npm",
+    "bun",
+    "远端 CDN（推荐）",
+    "本地目录（ESM）",
+    "批量流式（batch）",
+    "CommonJS（require）",
+    "异步本地目录（FsSource）",
+    "异步远端 URL（HttpSource）",
+    "同步读取（SentenceIter）",
+  ];
+  for (const label of bundleTabs) {
+    const tab = page.locator("starlight-tabs").getByRole("tab", { name: label, exact: true });
+    // oxlint-disable-next-line no-await-in-loop
+    await tab.click();
+    // oxlint-disable-next-line no-await-in-loop
+    assert.equal(await tab.getAttribute("aria-selected"), "true");
+  }
+  const visibleBundleGroupHeaders = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("starlight-tabs .expressive-code .frame .header")].filter(
+        (el) => getComputedStyle(el).display !== "none",
+      ).length,
+  );
+  assert.equal(
+    visibleBundleGroupHeaders,
+    0,
+    "Bundle parser Code Groups must not render nested frame headers",
+  );
   console.log(
-    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and dual 5-tab code groups.`,
+    `Verified ${totalCopyButtons} copy buttons, ${totalCollapsibles} collapsible sections, and all Code Groups.`,
   );
 }
 
@@ -376,9 +410,16 @@ async function checkSentencePlayground(page) {
     await pg.locator('[data-role="response-panel"][data-state="error"]').waitFor();
     assert.match(await pg.locator('[data-role="response-body"]').textContent(), /无法连接/);
 
-    // Verify 390px mobile responsiveness across playground + sentence pages
+    // Verify 390px mobile responsiveness across playground + sentence + bundle pages
     await pgPage.setViewportSize({ width: 390, height: 844 });
-    for (const r of ["sentence/", "sentence/demo/", "sentence/config/", "sentence/migration/"]) {
+    for (const r of [
+      "sentence/",
+      "sentence/demo/",
+      "sentence/config/",
+      "sentence/migration/",
+      "bundle/",
+      "bundle/parser/",
+    ]) {
       // oxlint-disable-next-line no-await-in-loop
       await pgPage.goto(base + r);
       // oxlint-disable-next-line no-await-in-loop

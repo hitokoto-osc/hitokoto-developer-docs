@@ -55,7 +55,38 @@ const extraSentencePages = [
   },
 ];
 
-const allPages = [...baseline.pages.slice(0, 5), ...extraSentencePages, ...baseline.pages.slice(5)];
+const extraBundlePages = [
+  {
+    source: "docs/bundle/index.md",
+    paths: ["/bundle/"],
+    title: "语句包总览 | 一言开发者中心",
+    anchors: [
+      "分发镜像与引入方式",
+      "目录布局与协议版本",
+      "数据结构参考",
+      "完整性校验与路径安全规则",
+      "开源许可与使用须知agpl-30",
+    ],
+  },
+  {
+    source: "docs/bundle/parser.md",
+    paths: ["/bundle/parser/"],
+    title: "解析器使用指南 | 一言开发者中心",
+    anchors: [
+      "共同设计契约与安全语义",
+      "typescript--javascripthitokotobundle-parser",
+      "rusthitokoto-bundle-parser",
+      "稳定错误码对照",
+    ],
+  },
+];
+
+const allPages = [
+  ...baseline.pages.slice(0, 5),
+  ...extraSentencePages,
+  ...extraBundlePages,
+  ...baseline.pages.slice(5),
+];
 const routes = allPages.map(({ paths }) => base + paths[0].slice(1).replace(/\.html$/, "/"));
 const assets = new Set();
 async function verifyPage(page, index) {
