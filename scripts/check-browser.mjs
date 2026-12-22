@@ -29,6 +29,7 @@ const queries = [
   ["from_who", "sentence/#返回信息"],
   ["docker-compose", "sentence/deploy/docker/#使用-docker-compose-启动服务"],
   ["latest-alpine", "sentence/deploy/docker/#镜像标签说明"],
+  ["R2_SYNC_ENABLED", "sentence/deploy/edge/#三种句库同步模式"],
   ["protocol_version", "bundle/#清单文件versionjson"],
   ["openBundle", "bundle/parser/js/#openbundlesource-options-参数与方法"],
 ];

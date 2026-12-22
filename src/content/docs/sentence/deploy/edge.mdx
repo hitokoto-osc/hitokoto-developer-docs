@@ -1,19 +1,20 @@
 ---
 title: Cloudflare Workers 与边缘接入
-description: 使用 Cloudflare Workers 为一言语句接口搭建边缘反代、短 TTL 缓存与故障兜底层，并了解纯边缘无状态方案的能力权衡。
+description: 使用 Cloudflare Workers 搭建边缘反代与短缓存兜底层（模式 A），或直接部署官方 Serverless 运行时 hitokoto-api-worker（模式 B，支持 Cloudflare Workers + R2、Node.js 与 Bun）。
 ---
 
-:::note[为什么 Hitokoto API 不直接运行在 JS Worker 中？]
+:::note[Rust 源站与 Serverless 运行时的分工]
 
-`hitokoto-api` 是基于 Tokio + Axum 的原生 Rust 常驻服务，运行时依赖本地文件系统独占锁、嵌入式 `redb` 持久化存储、后台定时同步任务与跨请求共享内存索引。因此**官方并未提供、也无法将完整服务端直接编译为无状态 Cloudflare Worker 运行**。
+原生 Rust 服务 [`hitokoto-api`](https://github.com/hitokoto-osc/hitokoto-api) 基于 Tokio + Axum，依赖本地文件锁与嵌入式 `redb` 历史统计，适合容器与 VPS 常驻部署。若您希望在 Cloudflare Workers 等边缘或 Serverless 平台接入一言语句接口，可根据是否维护源站选择下方两种官方推荐模式：
+
+- **模式 A（边缘代理缓存）**：保留您的自托管 Rust 实例，前置 Cloudflare Workers 做全球加速、短 TTL 缓存与故障兜底；
+- **模式 B（官方 Serverless 运行时）**：直接部署独立开源仓库 **[`hitokoto-osc/hitokoto-api-worker`](https://github.com/hitokoto-osc/hitokoto-api-worker)**（基于 Hono），无需维护独立源站即可在 Cloudflare Workers、Node.js 或 Bun 上原生运行读取接口。
 
 :::
 
-如果您希望借助 Cloudflare Workers 获得全球边缘加速、自定义域名、短时缓存或统一 CORS / 故障兜底能力，推荐以下两种务实模式。
+## 模式 A：Worker 作为边缘反代与缓存层
 
-## 模式 A：Worker 作为边缘反代与缓存层（推荐）
-
-将 Worker 部署在客户端与您的自托管实例（见 [Docker 部署](/sentence/deploy/docker/) 或 [二进制部署](/sentence/deploy/binary/)）之间：按查询参数做短 TTL 边缘缓存、统一错误兜底，并在上游短暂不可达时返回预设后备句子，大幅降低源站压力。
+将 Worker 部署在客户端与您的自托管实例（见 [Docker 部署](/sentence/deploy/docker/) 或 [二进制部署](/sentence/deploy/binary/)）之间：按查询参数做短 TTL 边缘缓存、统一 CORS 响应头，并在上游短暂不可达时返回预设后备句子，大幅降低源站回源压力。
 
 ```toml title="wrangler.toml"
 name = "hitokoto-edge-proxy"
@@ -105,9 +106,116 @@ export default {
 
 > 若上游指向公共服务 `https://v1.hitokoto.cn`，请合理设置边缘缓存 TTL 并遵守公共接口频率约束；大流量站点请务必将 `UPSTREAM_ORIGIN` 指向您自己部署的实例。
 
-## 模式 B：纯边缘无状态场景的权衡
+## 模式 B：官方 Serverless 运行时（`hitokoto-api-worker`）
 
-若完全不希望维护源站服务器，可利用定时任务（如 GitHub Actions）拉取公开的 [sentences-bundle](https://sentences-bundle.hitokoto.cn) JSON 文件（数据结构详见 [语句包总览](/bundle/)，亦可在构建脚本中使用 [`@hitokoto/bundle-parser`](/bundle/parser/js/) 流式读取与校验）并写入 Cloudflare KV / R2 或直接打包进 Worker，由 Worker 按分类与长度在内存中抽取返回。但该方式需自行权衡以下差异：
+[`hitokoto-osc/hitokoto-api-worker`](https://github.com/hitokoto-osc/hitokoto-api-worker)（Apache-2.0 许可）是一言官方维护的 TypeScript / Hono 读取接口实现，采用**读写解耦 + 不可变分块快照**架构：
 
-- 不具备服务端原生的 `/status` 秒级滑窗统计与 `redb` 持久化。
-- 若需支持 `charset=gbk`、`encode=js`、`callback` 与完整边界兼容行为，需在 Worker 中额外自行实现。
+- **同步器**校验上游协议 `1.0.1` 的 [语句包](/bundle/) 清单与 SHA-256 摘要，按分类构建 64 KiB 不可变行块与长度窗口索引，最后通过单条 `head` 控制记录的条件写（CAS）原子发布新快照——**更新句库无需重新部署 Worker**；
+- **Hono 读入口**只读已发布的固定快照，每次请求按重复 `c` 票数与长度窗口实时抽样并通过单次 Range 读出命中行，不扫描全库，也无需外部数据库。
+
+同一套源码支持三个一级运行时：
+
+| 运行时                 | 入口与存储                                     | 运行要求                                                      |
+| ---------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
+| **Cloudflare Workers** | 原生 `fetch`（+ 可选 `scheduled`）与私有 R2    | Wrangler 4+，推荐 Paid / Standard 档                          |
+| **Node.js**            | `@hono/node-server` + 本地持久卷 / 内置 SQLite | `^22.19.0 \|\| ^24.0.0 \|\| >=26.0.0`（需内置 `node:sqlite`） |
+| **Bun**                | `Bun.serve` + 本地持久卷 / 内置 `bun:sqlite`   | Bun `1.4.4+`                                                  |
+
+### 存储选型：Cloudflare R2（推荐）与 D1（实验性）
+
+在 Cloudflare Workers 上每个部署只能绑定一种存储后端，且每个部署应使用独立 `PREFIX`（例如 `hitokoto/v1/`，末尾必须带 `/`）：
+
+| 存储后端                    | 推荐等级             | 特点与实测边界                                                                                                                               |
+| --------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cloudflare R2（私有桶）** | **生产首选（推荐）** | 强一致读写与 ETag 条件提交，支持外部 CLI 通过 S3 API 同步；本地 `workerd` 实测全量同步峰值约 `11.60 MiB`、并发读取 `12.35 MiB`               |
+| **Cloudflare D1**           | **实验性 / 小规模**  | 已通过托管 64 KiB 分块读写与小句库验证，但外部 `sync-cli` 暂不管理 D1，且本地 `workerd` 采样峰值较高（同步 `38.36 MiB`、并发读 `47.90 MiB`） |
+
+Worker 侧基础配置示例（复制仓库中的 `wrangler.example.jsonc` 为 `wrangler.jsonc`）：
+
+```json title="wrangler.jsonc"
+{
+  "name": "hitokoto-api",
+  "main": "apps/worker/index.ts",
+  "compatibility_date": "2026-09-01",
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "replace-with-your-private-bucket"
+    }
+  ],
+  "vars": {
+    "PREFIX": "hitokoto/v1/",
+    "SYNC_MODE": "external"
+  }
+}
+```
+
+### 三种句库同步模式
+
+无论选择哪种方式，**同一目录或 R2 前缀下仅配置一个常规写者**，并在全新空前缀执行一次 `init` 后再执行 `sync`（已有 `head` 切勿重复 `init`）：
+
+| 同步模式                                 | 推荐场景                         | 触发方式与要点                                                                                                     |
+| ---------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **GitHub Actions（`sync.yml`）**（推荐） | 配合 Cloudflare R2 零自建机器    | 手动运行 `init` / `sync` / `status`，确认就绪后将变量 `R2_SYNC_ENABLED` 设为 `"true"` 启用每小时第 17 分钟同步     |
+| **自建 Node.js / Bun CLI**               | 已有 VPS、容器定时任务或本地运行 | 通过 `cron` / `systemd timer` 定期执行 `sync-cli.ts sync --r2`（写 R2）或 `sync-cli.ts sync .data/local`（本地卷） |
+| **付费 Worker 原生 Cron**                | 希望全托管在 Cloudflare 内完成   | 停用外部写者后，在 `wrangler.jsonc` 显式设置 `SYNC_MODE = "worker"` 并添加 `triggers.crons = ["*/5 * * * *"]`      |
+
+#### 1. GitHub Actions 同步与 Secrets 日志遮罩（推荐）
+
+将仓库（含 `.github/workflows/sync.yml` 与 `pnpm-lock.yaml`）部署在默认分支后，只需为 R2 申请**仅限目标桶的 Object Read & Write** S3 凭据：
+
+- **Actions Secrets（必填）**：`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`。
+- **公开仓库日志遮罩（强烈建议）**：将 **`R2_ACCOUNT_ID`** 与 **`R2_BUCKET`** 同样存入 **Actions Secrets**——工作流会优先读取这两项 Secrets 并在日志中自动脱敏遮罩，仅在缺失时回退至同名 Variables。
+- **Actions Variables**：设置 `R2_PREFIX`（必须与 Worker `wrangler.jsonc` 中的 `PREFIX` 逐字符一致，含尾部 `/`）；首次手动依次执行 `init` → `sync` 并检查 `/ready` 与 `/status` 后，再设置 `R2_SYNC_ENABLED = "true"` 开启每小时自动同步。
+
+#### 2. 自建 Node.js / Bun CLI 同步与本地运行
+
+在自有主机运行本地持久卷服务（`node` 可直接替换为 `bun`，首次验证后再去掉夹具目录参数以同步线上最新句库）：
+
+```shell frame="terminal"
+pnpm install --frozen-lockfile
+node apps/server/sync-cli.ts init .data/local
+node apps/server/sync-cli.ts sync .data/local
+node apps/server/index.ts serve .data/local
+```
+
+若使用自建机器向远端 R2 写入，在受信任环境中注入 `R2_ACCOUNT_ID`、`R2_BUCKET`、`R2_PREFIX`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` 后执行：
+
+```shell frame="terminal"
+node apps/server/sync-cli.ts init --r2
+node apps/server/sync-cli.ts sync --r2
+node apps/server/sync-cli.ts status --r2
+```
+
+#### 3. 付费 Worker 原生 Cron 同步
+
+原生定时写入默认为关闭状态（`SYNC_MODE = "external"`）。如需交由付费 Worker 自身推进同步，需先停用全部外部写者，在 `wrangler.jsonc` 中将 `SYNC_MODE` 改为 `"worker"` 并添加 `"triggers": { "crons": ["*/5 * * * *"] }`。每次 Cron 仅推进一个持久步骤（首次构建 12 个分类需跨越多个 5 分钟周期）；如需切回外部同步，务必移除 `triggers` 并将 `SYNC_MODE` 改回 `"external"`。
+
+> 回滚（`rollback`）、解除暂停（`resume`）与清除损坏清单隔离（`clear <manifest_sha256>`）仅限受信任机器通过 `sync-cli` 执行，不通过公开 HTTP 接口暴露；详情请参阅仓库内的 [`docs/sync.md`](https://github.com/hitokoto-osc/hitokoto-api-worker/blob/main/docs/sync.md)。
+
+### Cloudflare Workers 档位与性能边界
+
+:::caution[推荐 Paid / Standard 档，暂不承诺 Free（10 ms CPU）档]
+
+基于独立 `standard` Worker + 私有 R2（`v1.0.1437`，12 类共 11,375 句，业务包 gzip 约 `67.8 KiB`、平台启动 `1 ms`）的云端实测数据（见仓库 [`docs/profile.md`](https://github.com/hitokoto-osc/hitokoto-api-worker/blob/main/docs/profile.md)）：
+
+- **热读 CPU**：固定分类热读 JSON **p99 = 2 ms**（最大 3 ms，命中快照与块缓存时 0 次 R2 读取）；
+- **冷读 CPU**：完整冷读 JSON / JSONP **p99 = 5 ms**（最大 6 ms），完整冷读 GBK **p99 = 7 ms**（最大 10 ms，每次冷读 2 次 R2 B 类操作）；
+- **写入构建 CPU**：在 Worker 内单步构建大分类（如 `c`、`d`）CPU 耗时可达 **22–34 ms**，显著超过 Free 档 10 ms CPU 限额。
+
+即使将同步迁至 GitHub Actions 或自建 CLI，冷读 GBK 的尾部样本仍触及 `10 ms` 边界，因此**生产部署推荐使用 Cloudflare Workers Paid / Standard 档，暂不承诺 Free 10 ms CPU 档零超限**。
+
+:::
+
+### 与 Rust `hitokoto-api` v3 的行为差异
+
+`hitokoto-api-worker` 在查询参数（重复 `c` 加权、`min_length` / `max_length`、`encode=json|text|js`、`charset=utf-8|gbk`、`select`）与 12 项安全响应头上高度对齐 Rust v3，但在以下边界存在有意收紧或精简：
+
+| 差异项                   | Rust `hitokoto-api` v3                     | `hitokoto-api-worker`（Serverless / Hono）                                                                                                                   |
+| ------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **就绪探针 `/ready`**    | 无独立 `/ready`（使用 `/ping`、`/status`） | 新增 `/ready`（忽略 Query，固定 UTF-8 JSON）：活动快照可用返 `200`，未初始化或存储损坏返 `503` + `Retry-After: 60`                                           |
+| **允许方法与 CORS 预检** | 兼容历史方法头                             | 公开路由仅支持 `GET` / `HEAD` / `OPTIONS`（根路径 `Allow: GET, HEAD, OPTIONS`）；预检 `Access-Control-Allow-Methods` 收紧为 `GET, HEAD`                      |
+| **`callback` 参数**      | 宽松校验回调名                             | 仅接受单个 ASCII 标识符或点分路径（每段 `[A-Za-z_$][A-Za-z0-9_$]*`、总长 **≤ 128 字符**）；重复或非法统一返 `400` UTF-8 JSON（`Invalid callback`，不套回调） |
+| **`/status` 统计字段**   | 内置 `redb` 秒级/分钟/小时/日请求滑窗统计  | 不维护历史请求统计，`server_status.memory`、`load` 与顶层 `requests` 为 `null`（`coverage=1` 不虚构历史）；`sync` 仅返回脱敏状态，不暴露对象键或私有 URL     |
+| **压缩与安全响应头**     | 内置可配置响应体压缩                       | 传输压缩交由平台或反向代理；保留全部 12 项安全响应头（含覆盖子域的 HSTS，请确认同域下其他子站均支持 HTTPS）                                                  |
+| **写接口与管理端点**     | 配置驱动热重载                             | 不提供写接口与公开同步端点；所有初始化、回滚与解除隔离均通过受信任环境 `sync-cli` 完成                                                                       |

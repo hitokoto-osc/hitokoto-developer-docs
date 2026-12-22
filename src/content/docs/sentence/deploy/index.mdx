@@ -26,7 +26,7 @@ Hitokoto API 是基于 Rust 构建的单进程原生服务：启动时自动拉�
   />
   <LinkCard
     title="Cloudflare Workers 与边缘接入"
-    description="在客户端与自托管源站之间增加全球边缘加速、短 TTL 缓存与故障兜底句子，并权衡纯边缘方案。"
+    description="支持边缘反代缓存（配合自托管源站）或直接部署官方 Serverless 运行时 hitokoto-api-worker（Workers + R2 / Node.js / Bun）。"
     href={`${base}/sentence/deploy/edge/`}
   />
   <LinkCard
@@ -36,11 +36,11 @@ Hitokoto API 是基于 Rust 构建的单进程原生服务：启动时自动拉�
   />
 </CardGrid>
 
-| 部署方式                                                     | 推荐镜像 / 产物                                   | 适用场景                                              | 前置条件                            |
-| ------------------------------------------------------------ | ------------------------------------------------- | ----------------------------------------------------- | ----------------------------------- |
-| **[Docker / Compose](/sentence/deploy/docker/)**（默认推荐） | `hitokoto/api:latest` / `latest-alpine`（Stable） | 绝大多数 Linux 服务器、NAS 与容器平台，升级回滚最省心 | Docker 24+ / Compose v2             |
-| **[预编译二进制与 Systemd](/sentence/deploy/binary/)**       | GitHub Releases 五平台原生二进制或源码构建        | 裸机、低配 VPS、Windows / macOS 本机或无容器环境      | 无运行时依赖（源码编译需 `rustup`） |
-| **[Cloudflare Workers 边缘代理](/sentence/deploy/edge/)**    | Worker 边缘反代与短缓存层                         | 面向全球访问、自定义域名、降低源站回源压力与兜底容灾  | Cloudflare 账号 + 自托管源站        |
+| 部署方式                                                     | 推荐镜像 / 产物                                                                                     | 适用场景                                                                             | 前置条件                                             |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| **[Docker / Compose](/sentence/deploy/docker/)**（默认推荐） | `hitokoto/api:latest` / `latest-alpine`（Stable）                                                   | 绝大多数 Linux 服务器、NAS 与容器平台，升级回滚最省心                                | Docker 24+ / Compose v2                              |
+| **[预编译二进制与 Systemd](/sentence/deploy/binary/)**       | GitHub Releases 五平台原生二进制或源码构建                                                          | 裸机、低配 VPS、Windows / macOS 本机或无容器环境                                     | 无运行时依赖（源码编译需 `rustup`）                  |
+| **[Cloudflare Workers 与边缘接入](/sentence/deploy/edge/)**  | 边缘反代缓存 / [`hitokoto-api-worker`](https://github.com/hitokoto-osc/hitokoto-api-worker)（Hono） | 全球边缘加速兜底，或免维护独立源站的 Serverless 部署（Workers + R2 / Node.js / Bun） | Cloudflare 账号（推荐 Paid 档 + R2）或 Node.js / Bun |
 
 :::note[容器镜像渠道与旧版说明]
 
