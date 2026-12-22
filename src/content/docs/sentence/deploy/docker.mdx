@@ -1,0 +1,112 @@
+---
+title: Docker 与 Compose 部署
+description: 使用官方 Stable 多架构 Docker 镜像（latest / latest-alpine）部署一言语句接口，并详述全部镜像 Tag 渠道区别、Docker Compose 编排与安全回滚。
+---
+
+import ParamField from "../../../../components/ParamField.astro";
+import ParamList from "../../../../components/ParamList.astro";
+
+官方容器镜像发布于 Docker Hub [`hitokoto/api`](https://hub.docker.com/r/hitokoto/api)，全部标签均为多架构 OCI Index（同时支持 `linux/amd64` 与 `linux/arm64`），并内置以下安全与运维默认特性：
+
+- 默认以非 root 用户（`UID/GID 10001`）运行，支持 `--read-only` 只读根文件系统；
+- 默认数据目录为 `/data`（挂载持久化卷即可保存配置、句库快照、`requests.redb` 与日志）；
+- 内置 `EXPOSE 8000`、`STOPSIGNAL SIGTERM`（优雅排空请求并落盘计数）以及 `curl` 健康检查工具。
+
+## 镜像标签说明
+
+容器镜像由仓库自动化流水线构建并分为 **Stable（正式稳定版）** 与 **Alpha（主干预览版）** 两个发布渠道。**生产环境默认推荐使用 Stable 渠道的 `hitokoto/api:latest`（或轻量变体 `hitokoto/api:latest-alpine`）**；如需严格锁版与可追溯回滚，请固定具体语义化版本标签。
+
+| 镜像标签                         | 发布渠道               | 基础系统与链接                          | 触发与更新策略                                          | 适用场景                                              |
+| -------------------------------- | ---------------------- | --------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
+| **`hitokoto/api:latest`**        | **Stable（推荐默认）** | Debian 13 (`trixie-slim`) / GNU `glibc` | 仅在发布最新正式 GitHub Release 时更新                  | **生产环境默认首选**，系统生态完善、通用性最佳        |
+| **`hitokoto/api:latest-alpine`** | **Stable（推荐轻量）** | Alpine 3.23 / 静态 `musl`               | 仅在发布最新正式 GitHub Release 时更新                  | 追求极小镜像体积与资源占用的生产环境                  |
+| `hitokoto/api:release`           | Stable（兼容别名）     | Debian 13 (`trixie-slim`) / GNU `glibc` | 与 `latest` 同步指向当前最新正式版                      | 兼容既有部署脚本的历史标签别名                        |
+| `hitokoto/api:<version>`         | Stable（固定版本）     | Debian 13 (`trixie-slim`) / GNU `glibc` | 对应单个正式 Release（如 `3.0.0`），发布后不浮动        | 生产环境严格锁版、灰度发布与精准回滚                  |
+| `hitokoto/api:<version>-alpine`  | Stable（固定版本）     | Alpine 3.23 / 静态 `musl`               | 对应单个正式 Release（如 `3.0.0-alpine`），发布后不浮动 | 轻量镜像场景下的锁版与精准回滚                        |
+| `hitokoto/api:alpha`             | Alpha（主干预览）      | Debian 13 (`trixie-slim`) / GNU `glibc` | 每次推送到 `main` 分支自动构建覆盖                      | 尝鲜验证最新特性或联调测试，**不建议生产默认使用**    |
+| `hitokoto/api:alpha-alpine`      | Alpha（主干预览）      | Alpine 3.23 / 静态 `musl`               | 每次推送到 `main` 分支自动构建覆盖                      | Alpine 环境下验证主干最新提交，**不建议生产默认使用** |
+
+<ParamList title="标签选型要点">
+  <ParamField name="latest / latest-alpine" type="Stable 浮动标签" defaultValue="生产推荐">
+    仅随最新的正式 GitHub Release（非草稿、非预发布）移动；即便后续为旧版本补发 Release，也不会反向覆盖 `latest`、`latest-alpine` 与 `release`。
+  </ParamField>
+  <ParamField name="<version> / <version>-alpine" type="Stable 不可变标签">
+    将 `<version>` 替换为 [GitHub Releases](https://github.com/hitokoto-osc/hitokoto-api/releases) 中的正式版本号（不带 `v` 前缀），可彻底避免重启拉取时发生非预期跨版本升级。
+  </ParamField>
+  <ParamField name="alpha / alpha-alpine" type="主干预览标签">
+    直接构建自 `main` 分支最新提交，可能包含尚未正式发布的配置或行为调整；请在独立测试数据卷上试用，避免与生产 `/data` 卷混用。
+  </ParamField>
+</ParamList>
+
+## 单容器快速启动
+
+首次启动会自动从远端镜像下载并校验语句包，请务必挂载持久化命名卷（若挂载宿主机目录，请先将目录授权给 `10001:10001`）：
+
+```shell frame="terminal"
+docker run -d --name hitokoto \
+  -p 127.0.0.1:8000:8000 \
+  -v hitokoto-data:/data \
+  --read-only \
+  --restart unless-stopped \
+  hitokoto/api:latest
+```
+
+- 每个运行中的实例必须独占一个 `/data` 卷（`redb` 与句库同步均持有目录独占写锁，切勿多容器共享同一卷）。
+- 容器内默认监听全网卡 `8000` 端口；通过 `-p 127.0.0.1:8000:8000` 限制仅本机回环访问，再由前置反向代理（Nginx / Caddy）对外提供 HTTPS。
+- 离线部署可将本地语句包目录只读挂载至容器内独立路径（如 `-v ./sentences-bundle:/srv/sentences:ro`），并传入 `-e HITOKOTO_SENTENCES__LOCAL_DIR=/srv/sentences`。
+
+验证容器是否就绪：
+
+```shell frame="terminal"
+curl -fsS 'http://127.0.0.1:8000/ping'
+curl -fsS 'http://127.0.0.1:8000/?c=k&encode=text'
+curl -fsS 'http://127.0.0.1:8000/status?coverage=1'
+```
+
+## 使用 Docker Compose 启动服务
+
+以下 `compose.yaml` 展示了生产推荐配置（默认使用 Stable `hitokoto/api:latest`、非 root 只读根文件系统、`HITOKOTO_*` 环境变量、`/ping` 健康检查与持久化卷）：
+
+```yaml frame="code" title="compose.yaml"
+services:
+  hitokoto-api:
+    image: hitokoto/api:latest
+    container_name: hitokoto-api
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      HITOKOTO_API_NAME: "sh-01"
+      HITOKOTO_JSON_LOGGING: "true"
+      HITOKOTO_SENTENCES__INTEGRITY: "required"
+      HITOKOTO_SENTENCES__SYNC_CRON: "1 */30 * * * *"
+      HITOKOTO_REQUESTS__HOSTS: '["v1.hitokoto.cn","api.example.com"]'
+      # 如需离线部署，取消下一行注释并挂载对应本地句库只读目录：
+      # HITOKOTO_SENTENCES__LOCAL_DIR: "/srv/sentences"
+    volumes:
+      - hitokoto-data:/data
+      # - ./sentences-bundle:/srv/sentences:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  hitokoto-data:
+```
+
+启动并查看日志：
+
+```shell frame="terminal"
+docker compose up -d
+docker compose logs -f hitokoto-api
+```
+
+## 变体切换、升级与回滚
+
+- **切换 Debian / Alpine 变体**：两个变体的数据目录格式完全兼容。切换前先执行优雅停止（`docker compose stop` 或 `docker stop hitokoto`）等待进程响应 `SIGTERM` 冲刷 `requests.redb` 并以退出码 `0` 退出，再修改镜像标签（如 `latest` ↔ `latest-alpine`）并复用同一 `/data` 卷启动。
+- **常规升级与锁版回滚**：使用浮动标签时可执行 `docker compose pull && docker compose up -d` 完成滚动替换；若生产策略要求确定性升级，建议将 `image` 固定为具体版本标签（如 `hitokoto/api:<version>`），升级前先备份 `/data` 卷，异常时改回旧版本号即可回滚。
+- **配置反向代理与完整参数**：如需为容器前置 HTTPS 反向代理（Nginx / Caddy），请参阅 [反向代理示例](/sentence/deploy/binary/#反向代理示例nginx--caddy)；完整环境变量与配置文件参考见 [配置详解](/sentence/config/)。

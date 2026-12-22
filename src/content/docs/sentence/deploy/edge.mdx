@@ -1,0 +1,113 @@
+---
+title: Cloudflare Workers 与边缘接入
+description: 使用 Cloudflare Workers 为一言语句接口搭建边缘反代、短 TTL 缓存与故障兜底层，并了解纯边缘无状态方案的能力权衡。
+---
+
+:::note[为什么 Hitokoto API 不直接运行在 JS Worker 中？]
+
+`hitokoto-api` 是基于 Tokio + Axum 的原生 Rust 常驻服务，运行时依赖本地文件系统独占锁、嵌入式 `redb` 持久化存储、后台定时同步任务与跨请求共享内存索引。因此**官方并未提供、也无法将完整服务端直接编译为无状态 Cloudflare Worker 运行**。
+
+:::
+
+如果您希望借助 Cloudflare Workers 获得全球边缘加速、自定义域名、短时缓存或统一 CORS / 故障兜底能力，推荐以下两种务实模式。
+
+## 模式 A：Worker 作为边缘反代与缓存层（推荐）
+
+将 Worker 部署在客户端与您的自托管实例（见 [Docker 部署](/sentence/deploy/docker/) 或 [二进制部署](/sentence/deploy/binary/)）之间：按查询参数做短 TTL 边缘缓存、统一错误兜底，并在上游短暂不可达时返回预设后备句子，大幅降低源站压力。
+
+```toml title="wrangler.toml"
+name = "hitokoto-edge-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+UPSTREAM_ORIGIN = "https://api.example.com"
+CACHE_TTL_SECONDS = "3"
+```
+
+```ts title="src/index.ts"
+interface Env {
+  UPSTREAM_ORIGIN: string;
+  CACHE_TTL_SECONDS?: string;
+}
+
+const FALLBACK_SENTENCE = {
+  id: 7338,
+  uuid: "75a45fd4-4f2f-45eb-80cb-6f0a7bcdfaf2",
+  hitokoto: "用代码表达言语的魅力，用代码书写山河的壮丽。",
+  type: "f",
+  from: "一言开发者中心",
+  from_who: "一言",
+  creator: "DreamOne",
+  creator_uid: 9209,
+  reviewer: 4756,
+  commit_from: "web",
+  created_at: "1621833280",
+  length: 22,
+};
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+          "Access-Control-Allow-Headers": "*",
+        },
+      });
+    }
+
+    const incoming = new URL(request.url);
+    const upstreamUrl = new URL(incoming.pathname + incoming.search, env.UPSTREAM_ORIGIN);
+    const ttl = Math.max(0, Number.parseInt(env.CACHE_TTL_SECONDS ?? "3", 10) || 0);
+
+    const cache = caches.default;
+    const cacheKey = new Request(upstreamUrl.toString(), { method: "GET" });
+    if (request.method === "GET" && ttl > 0 && incoming.pathname === "/") {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    }
+
+    try {
+      const upstreamRes = await fetch(upstreamUrl.toString(), {
+        method: request.method,
+        headers: { Accept: request.headers.get("Accept") ?? "*/*" },
+        signal: AbortSignal.timeout(4000),
+      });
+      const headers = new Headers(upstreamRes.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      if (ttl > 0 && incoming.pathname === "/" && upstreamRes.ok) {
+        headers.set("Cache-Control", `public, max-age=${ttl}`);
+      }
+      const response = new Response(upstreamRes.body, {
+        status: upstreamRes.status,
+        headers,
+      });
+      if (request.method === "GET" && ttl > 0 && incoming.pathname === "/" && upstreamRes.ok) {
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      }
+      return response;
+    } catch {
+      return new Response(JSON.stringify(FALLBACK_SENTENCE), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
+          "X-Hitokoto-Fallback": "edge",
+        },
+      });
+    }
+  },
+};
+```
+
+> 若上游指向公共服务 `https://v1.hitokoto.cn`，请合理设置边缘缓存 TTL 并遵守公共接口频率约束；大流量站点请务必将 `UPSTREAM_ORIGIN` 指向您自己部署的实例。
+
+## 模式 B：纯边缘无状态场景的权衡
+
+若完全不希望维护源站服务器，可利用定时任务（如 GitHub Actions）拉取公开的 [sentences-bundle](https://sentences-bundle.hitokoto.cn) JSON 文件（数据结构详见 [语句包总览](/bundle/)，亦可在构建脚本中使用 [`@hitokoto/bundle-parser`](/bundle/parser/#typescript--javascripthitokotobundle-parser) 流式读取与校验）并写入 Cloudflare KV / R2 或直接打包进 Worker，由 Worker 按分类与长度在内存中抽取返回。但该方式需自行权衡以下差异：
+
+- 不具备服务端原生的 `/status` 秒级滑窗统计与 `redb` 持久化。
+- 若需支持 `charset=gbk`、`encode=js`、`callback` 与完整边界兼容行为，需在 Worker 中额外自行实现。

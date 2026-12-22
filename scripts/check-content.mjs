@@ -7,11 +7,17 @@ export async function checkContent($, page) {
     "docs/index.md",
     "docs/sentence/index.md",
     "docs/sentence/demo.md",
+    "docs/sentence/deploy.md",
+    "docs/sentence/deploy/docker.md",
+    "docs/sentence/deploy/binary.md",
+    "docs/sentence/deploy/edge.md",
     "docs/sentence/config.md",
     "docs/bundle/index.md",
     "docs/bundle/parser.md",
   ].includes(page.source);
-  const file = "src/content/" + page.source + (mdx ? "x" : "");
+  const resolvedSource =
+    page.source === "docs/sentence/deploy.md" ? "docs/sentence/deploy/index.md" : page.source;
+  const file = "src/content/" + resolvedSource + (mdx ? "x" : "");
   const markdown = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
   const edit = "https://github.com/hitokoto-osc/hitokoto-developer-docs/edit/next/" + file;
   const expectedLinks = page.source === "docs/index.md" ? 0 : 1;
