@@ -9,10 +9,10 @@ import ParamList from "../../../components/ParamList.astro";
 
 为了避免消费端将整个语句库一次性载入内存或手写容易出错的路径与哈希校验逻辑，[`hitokoto-osc/sentence-generator`](https://github.com/hitokoto-osc/sentence-generator) 仓库在同一份共享协议定义（`hitokoto-bundle-schema`）之上维护了 **TypeScript** 与 **Rust** 两套官方流式解析器（均采用 **Apache-2.0** 开源许可）：
 
-| 实现                                                        | 运行时 / 形态                                             | 分发方式                                                                                 |
-| ----------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| **`@hitokoto/bundle-parser`**                               | 纯 TypeScript / ESM（兼支持 CJS `require`），零运行时依赖 | [npm](https://www.npmjs.com/package/@hitokoto/bundle-parser)（Node.js 24+ / Bun 1.4.5+） |
-| **`hitokoto-bundle-parser`** + **`hitokoto-bundle-schema`** | Rust 异步流式（`fs` / `http`）与 sans-I/O 同步核心        | Git 仓库引用（`edition = "2024"`，暂未发布至 crates.io）                                 |
+| 实现                                                        | 运行时 / 形态                                             | 分发方式                                                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **`@hitokoto/bundle-parser`**                               | 纯 TypeScript / ESM（兼支持 CJS `require`），零运行时依赖 | [npm](https://www.npmjs.com/package/@hitokoto/bundle-parser)（Node.js 24+ / Bun 1.4.5+）         |
+| **`hitokoto-bundle-parser`** + **`hitokoto-bundle-schema`** | Rust 异步流式（`fs` / `http`）与 sans-I/O 同步核心        | [crates.io](https://crates.io/crates/hitokoto-bundle-parser)（Rust 1.100+ / `edition = "2024"`） |
 
 ## 共同设计契约与安全语义
 
@@ -207,27 +207,28 @@ import sentenceSchema from "@hitokoto/bundle-parser/json-schema/sentence.schema.
 
 ## Rust（`hitokoto-bundle-parser`）
 
-`hitokoto-bundle-parser` 是 [`hitokoto-api`](https://github.com/hitokoto-osc/hitokoto-api) 服务端内部实际使用的流式解析器，按需提供异步本地文件（Tokio）、异步 HTTP（`reqwest` rustls + gzip）以及零异步依赖的同步 / sans-I/O 解码核心。
+[`hitokoto-bundle-parser`](https://crates.io/crates/hitokoto-bundle-parser)（配套协议类型 crate [`hitokoto-bundle-schema`](https://crates.io/crates/hitokoto-bundle-schema)）是 [`hitokoto-api`](https://github.com/hitokoto-osc/hitokoto-api) 服务端内部实际使用的流式解析器，按需提供异步本地文件（Tokio）、异步 HTTP（`reqwest` rustls + gzip）以及零异步依赖的同步 / sans-I/O 解码核心。
 
-### 添加依赖
+### 安装与依赖配置
 
-该 crate 目前暂未发布至 crates.io，请通过 Git 依赖引入并**固定提交哈希或发布 Tag**（需 Rust `1.100+` / `edition = "2024"`）：
+两个 crate 均已发布至 crates.io（需 Rust `1.100+` / `edition = "2024"`）。默认启用 `fs` 特性（异步本地目录）；如需远端 HTTP(S) 读取可附加 `http` 特性，若需直接引用协议类型（如 `VersionData`、`RecordPath`）可一并添加 `hitokoto-bundle-schema`：
+
+```shell frame="terminal"
+cargo add hitokoto-bundle-parser --features http
+cargo add hitokoto-bundle-schema
+```
+
+或在 `Cargo.toml` 中显式声明版本与所需特性：
 
 ```toml title="Cargo.toml"
 [dependencies]
+hitokoto-bundle-parser = { version = "0.1.0", features = ["fs", "http"] }
+hitokoto-bundle-schema = "1.0.0"
 futures-util = "0.3"
 tokio = { version = "1", features = ["macros", "rt"] }
 
-[dependencies.hitokoto-bundle-parser]
-git = "https://github.com/hitokoto-osc/sentence-generator.git"
-tag = "v2.2.0"
-default-features = false
-features = ["fs", "http"]
-
-[dependencies.hitokoto-bundle-schema]
-git = "https://github.com/hitokoto-osc/sentence-generator.git"
-tag = "v2.2.0"
-default-features = false
+# 若仅需无 Tokio 运行时的同步 / sans-I/O 解码核心：
+# hitokoto-bundle-parser = { version = "0.1.0", default-features = false }
 ```
 
 <ParamList title="Feature Flags">
