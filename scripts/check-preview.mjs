@@ -52,7 +52,14 @@ const extraDeployPages = [
     source: "docs/sentence/deploy/edge.md",
     paths: ["/sentence/deploy/edge/"],
     title: "Cloudflare Workers 与边缘接入 | 一言开发者中心",
-    anchors: ["模式-aworker-作为边缘反代与缓存层推荐", "模式-b纯边缘无状态场景的权衡"],
+    anchors: [
+      "模式-aworker-作为边缘反代与缓存层",
+      "模式-b官方-serverless-运行时hitokoto-api-worker",
+      "存储选型cloudflare-r2推荐与-d1实验性",
+      "三种句库同步模式",
+      "cloudflare-workers-档位与性能边界",
+      "与-rust-hitokoto-api-v3-的行为差异",
+    ],
   },
 ];
 
