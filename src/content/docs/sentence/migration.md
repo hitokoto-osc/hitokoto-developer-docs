@@ -76,7 +76,7 @@ v3 启动创建 `requests.redb` 时支持两种历史总数迁移路径：
 1. 优雅停止 Rust 进程（确认无活跃写入）；
 2. 保持相同的 `HITOKOTO_DATA_DIR`，执行离线导出命令生成 `requests.json`（若仍有未完成的 Redis 导入，导出会被拒绝以防丢失基线）：
 
-```bash frame="terminal"
+```shell frame="terminal"
 HITOKOTO_DATA_DIR=/var/lib/hitokoto hitokoto-api --export-requests
 ```
 
@@ -84,7 +84,7 @@ HITOKOTO_DATA_DIR=/var/lib/hitokoto hitokoto-api --export-requests
 
 后续再次切回 Rust v3 时，停止 v2 并执行离线导入命令将最新 `requests.json` 写入 `requests.redb`（拒绝回退减小累计值，且不启动 HTTP 监听与句库同步）：
 
-```bash frame="terminal"
+```shell frame="terminal"
 HITOKOTO_DATA_DIR=/var/lib/hitokoto hitokoto-api --import-requests
 ```
 

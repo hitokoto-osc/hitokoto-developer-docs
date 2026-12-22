@@ -26,7 +26,7 @@ Hitokoto API 是基于 Rust 构建的单进程原生服务：启动时自动拉�
 
 首次启动会自动从远端镜像下载并校验语句库，请务必挂载持久化命名卷（或将宿主机目录授权给 `10001:10001`）：
 
-```bash frame="terminal"
+```shell frame="terminal"
 docker run -d --name hitokoto \
   -p 127.0.0.1:8000:8000 \
   -v hitokoto-data:/data \
@@ -42,7 +42,7 @@ docker run -d --name hitokoto \
 
 验证容器是否就绪：
 
-```bash frame="terminal"
+```shell frame="terminal"
 curl -fsS 'http://127.0.0.1:8000/ping'
 curl -fsS 'http://127.0.0.1:8000/?c=k&encode=text'
 curl -fsS 'http://127.0.0.1:8000/status?coverage=1'
@@ -85,7 +85,7 @@ volumes:
 
 启动并查看日志：
 
-```bash frame="terminal"
+```shell frame="terminal"
 docker compose up -d
 docker compose logs -f hitokoto-api
 ```
@@ -108,7 +108,7 @@ docker compose logs -f hitokoto-api
 
 下载后建议先校验摘要并赋予可执行权限（Unix）：
 
-```bash frame="terminal"
+```shell frame="terminal"
 sha256sum --check SHA256SUMS --ignore-missing
 chmod +x hitokoto-api-linux-x64
 ```
@@ -117,14 +117,14 @@ chmod +x hitokoto-api-linux-x64
 
 ### 克隆项目
 
-```bash frame="terminal"
+```shell frame="terminal"
 git clone https://github.com/hitokoto-osc/hitokoto-api.git
 cd hitokoto-api
 ```
 
 ### <span id="安装包"></span>编译发布版本
 
-```bash frame="terminal"
+```shell frame="terminal"
 cargo build --release --locked
 ```
 
@@ -134,7 +134,7 @@ cargo build --release --locked
 
 Linux / macOS（绑定本机回环地址，使用独立数据目录）：
 
-```bash frame="terminal"
+```shell frame="terminal"
 HITOKOTO_DATA_DIR="/var/lib/hitokoto" \
 HITOKOTO_SERVER__HOSTS="127.0.0.1" \
 ./target/release/hitokoto-api
@@ -150,7 +150,7 @@ $env:HITOKOTO_SERVER__HOSTS = "127.0.0.1"
 
 如需离线体验，可直接指定仓库自带的示例配置（指向 `tests/fixtures/bundle/v1.0.1`）：
 
-```bash frame="terminal"
+```shell frame="terminal"
 cargo run --release --locked -- -c crates/hitokoto-api/config.example.yml
 ```
 
@@ -162,7 +162,7 @@ cargo run --release --locked -- -c crates/hitokoto-api/config.example.yml
 
 创建系统用户并授权数据目录：
 
-```bash frame="terminal"
+```shell frame="terminal"
 sudo useradd --system --home-dir /var/lib/hitokoto --shell /usr/sbin/nologin hitokoto
 sudo install -d -o hitokoto -g hitokoto -m 0750 /var/lib/hitokoto
 sudo install -m 0755 hitokoto-api-linux-x64 /usr/local/bin/hitokoto-api
@@ -199,7 +199,7 @@ WantedBy=multi-user.target
 
 启用并启动服务：
 
-```bash frame="terminal"
+```shell frame="terminal"
 sudo systemctl daemon-reload
 sudo systemctl enable --now hitokoto-api
 sudo systemctl status hitokoto-api

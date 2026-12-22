@@ -15,6 +15,53 @@ pluginCollapsibleSectionsTexts.overrideTexts("zh-CN", {
   collapsedLines: "展开或收起 {lineCount} 行",
 });
 
+function isShellPromptLine(lines: readonly { readonly text: string }[], index: number): boolean {
+  const current = lines[index]?.text.trim() ?? "";
+  if (!current || current.startsWith("#") || /^(?:\$|>) /.test(current)) {
+    return false;
+  }
+  let continued = false;
+  for (let i = 0; i < index; i++) {
+    const prev = lines[i]?.text.trim() ?? "";
+    if (!prev) {
+      continued = false;
+      continue;
+    }
+    if (prev.startsWith("#")) {
+      continue;
+    }
+    continued = /(?:^|[^\\])\\$/.test(prev);
+  }
+  return !continued;
+}
+
+const pluginShellPrompt = {
+  name: "hitokoto-shell-prompt",
+  hooks: {
+    postprocessRenderedLine({
+      codeBlock,
+      lineIndex,
+      renderData,
+    }: {
+      codeBlock: { language: string; getLines: () => readonly { readonly text: string }[] };
+      lineIndex: number;
+      renderData: { lineAst: { properties?: Record<string, unknown> } };
+    }) {
+      if (codeBlock.language !== "shell") return;
+      if (!isShellPromptLine(codeBlock.getLines(), lineIndex)) return;
+      const props = (renderData.lineAst.properties ??= {});
+      const existing = props.className;
+      if (Array.isArray(existing)) {
+        existing.push("is-shell-prompt");
+      } else if (typeof existing === "string") {
+        props.className = [existing, "is-shell-prompt"];
+      } else {
+        props.className = ["is-shell-prompt"];
+      }
+    },
+  },
+};
+
 export default defineConfig({
   site: pages ? "https://hitokoto-osc.github.io" : "https://developer.hitokoto.cn",
   base,
@@ -77,7 +124,7 @@ export default defineConfig({
       expressiveCode: {
         themes: ["github-dark-default", "github-light-default"],
         minSyntaxHighlightingColorContrast: 5.5,
-        plugins: [pluginLineNumbers(), pluginCollapsibleSections()],
+        plugins: [pluginLineNumbers(), pluginCollapsibleSections(), pluginShellPrompt],
         styleOverrides: {
           borderRadius: "0.625rem",
           borderWidth: "1px",
@@ -95,7 +142,12 @@ export default defineConfig({
         },
         defaultProps: {
           collapseStyle: "collapsible-start",
-          overridesByLang: { bash: { showLineNumbers: false }, text: { showLineNumbers: false } },
+          overridesByLang: {
+            bash: { showLineNumbers: false },
+            shell: { showLineNumbers: false },
+            powershell: { showLineNumbers: false },
+            text: { showLineNumbers: false },
+          },
         },
       },
     }),

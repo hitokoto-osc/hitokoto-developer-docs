@@ -157,6 +157,38 @@ async function checkCodeBlocksAndGroups(page) {
           issues.push(`Clipboard mismatch for ${lang}`);
           continue;
         }
+        if (lang === "shell") {
+          const lines = [...block.querySelectorAll(".ec-line")];
+          const promptLines = lines.filter((line) => line.classList.contains("is-shell-prompt"));
+          if (promptLines.length === 0) {
+            issues.push("Expected at least one .is-shell-prompt line on shell block");
+            continue;
+          }
+          for (const line of lines) {
+            const codeEl = line.querySelector(".code");
+            if (!codeEl) continue;
+            const beforeStyle = getComputedStyle(codeEl, "::before");
+            if (line.classList.contains("is-shell-prompt")) {
+              if (beforeStyle.content !== '"$"') {
+                issues.push(
+                  `Expected "$" ::before on shell prompt line, got ${beforeStyle.content}`,
+                );
+              }
+              if (beforeStyle.userSelect !== "none") {
+                issues.push(`Expected non-selectable shell prompt, got ${beforeStyle.userSelect}`);
+              }
+              if ((codeEl.textContent ?? "").trimStart().startsWith("$ ")) {
+                issues.push("Shell prompt leaked into DOM text content");
+              }
+            } else if (beforeStyle.content === '"$"') {
+              issues.push("Unexpected shell prompt on continuation/comment line");
+            }
+          }
+          if (/^\s*\$\s/m.test(actualCode)) {
+            issues.push("Shell prompt leaked into copied clipboard payload");
+            continue;
+          }
+        }
         copied++;
       }
 

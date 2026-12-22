@@ -39,12 +39,31 @@ export async function checkContent($, page) {
       parse(copy, errors, { allowTrailingComma: false });
       assert.deepEqual(errors, [], label);
     }
-    if (lang === "bash") {
+    if (lang === "bash" || lang === "shell") {
       if (!block.closest("starlight-tabs").length) {
         assert.ok(block.find("figure.is-terminal").length, label);
       }
       assert.equal(block.find(".ln").length, 0, label);
       assert.doesNotMatch(copy, /\\[ \t]+(?:#|$)/m, label);
+      if (lang === "shell") {
+        let continued = false;
+        let expectedPrompts = 0;
+        for (const rawLine of source.split("\n")) {
+          const trimmed = rawLine.trim();
+          if (!trimmed) {
+            continued = false;
+            continue;
+          }
+          if (trimmed.startsWith("#")) continue;
+          if (!continued && !/^(?:\$|>) /.test(trimmed)) expectedPrompts++;
+          continued = /(?:^|[^\\])\\$/.test(trimmed);
+        }
+        assert.equal(
+          block.find(".ec-line.is-shell-prompt").length,
+          expectedPrompts,
+          `Unexpected shell prompt line count at ${label}`,
+        );
+      }
     }
     if (lang === "yaml") assert.ok(block.find("figure.has-title").length, label);
   });
