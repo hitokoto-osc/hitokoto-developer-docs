@@ -40,7 +40,7 @@
     "oxlint": "1.98.0",
     "playwright-core": "1.66.1",
     "starlight-links-validator": "0.27.2",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   },
   "engines": {
     "node": "24.x"
