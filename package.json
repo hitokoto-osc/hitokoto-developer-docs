@@ -43,7 +43,7 @@
     "cheerio": "1.2.0",
     "husky": "^9.1.7",
     "jsonc-parser": "3.3.1",
-    "oxfmt": "0.83.0",
+    "oxfmt": "0.85.0",
     "oxlint": "1.98.0",
     "playwright-core": "1.66.1",
     "starlight-links-validator": "0.27.2",
